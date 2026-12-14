@@ -2,13 +2,9 @@
 
 [![CI](https://github.com/ambercaravalho/tcl-flip-4-android/actions/workflows/ci.yml/badge.svg)](https://github.com/ambercaravalho/tcl-flip-4-android/actions/workflows/ci.yml)
 
-An experimental Android ROM for the TCL Flip 4 5G / Go Flip 5G (T440W).
-It provides a stable physical display, keypad navigation, a D-pad cursor,
-microG, Aurora Store, and optional per-app root.
+An experimental Android ROM for the TCL Flip 4 5G / Go Flip 5G (T440W). It provides a stable physical display, keypad navigation, a D-pad cursor, microG, Aurora Store, and optional per-app root.
 
-It has been tested on one T-Mobile T440W. Do not use it on another model or
-storage layout. Qualcomm EDL writes can permanently brick a phone, so the
-installer requires a verified full backup and checks every write before reboot.
+It has been tested on one T-Mobile T440W. Do not use it on another model or storage layout. Qualcomm EDL writes can permanently brick a phone, so the installer requires a verified full backup and checks every write before reboot.
 
 ## Install
 
@@ -18,10 +14,7 @@ On macOS or Linux, clone this repository and run:
 tooling/scripts/install-release.sh
 ```
 
-The guided installer downloads the latest supported release, verifies the
-phone and images, creates rollback backups, flashes slot B, and reads every
-written range back. You will need Python 3.10 or newer, libusb, ADB, about
-40 GiB free (the installer checks), and a data-capable USB cable.
+The guided installer downloads the latest supported release, verifies the phone and images, creates rollback backups, flashes slot B, and reads every written range back. You will need Python 3.10 or newer, libusb, ADB, about 40 GiB free (the installer checks), and a data-capable USB cable.
 
 Read the short [installation guide](docs/guides/install.md) before starting.
 
@@ -35,8 +28,7 @@ Working:
 - microG and Aurora Store
 - enforcing SELinux, non-root ADB, and Magisk-managed app root
 
-Telephony, cameras, Bluetooth, carrier behavior, and broad app compatibility
-are not yet release-tested. AVB uses public AOSP test keys.
+Telephony, cameras, Bluetooth, carrier behavior, and broad app compatibility are not yet release-tested. AVB uses public AOSP test keys.
 
 ## More
 

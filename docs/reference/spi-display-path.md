@@ -1,71 +1,22 @@
 # SPI display path
 
-The corrected `v0.1.0` prerelease needs **both** the full-height `msm_drm.ko`
-in `vendor_dlkm_b` and a persistent ODM service. The driver accepts only
-320-line updates and uses the Android client target's 256-pixel stride.
-The service reasserts SurfaceFlinger transaction `1008 i32 1` once per second
-for its lifetime, including after SurfaceFlinger restarts. This keeps the
-driver's input a complete, composed frame rather than an independent layer.
+The corrected `v0.1.0` prerelease needs **both** the full-height `msm_drm.ko` in `vendor_dlkm_b` and a persistent ODM service. The driver accepts only 320-line updates and uses the Android client target's 256-pixel stride. The service reasserts SurfaceFlinger transaction `1008 i32 1` once per second for its lifetime, including after SurfaceFlinger restarts. This keeps the driver's input a complete, composed frame rather than an independent layer.
 
 ## Why the physical panel flickered
 
-The Sitronix `ST7789P3:YKL:240*320:AUA0320206C1` uses
-`msm_drm.spi_display0=qcom,mdss_spi_st7789p3_qvga_cmd`, SPI mode 0 at 50 MHz.
-A full 240×320 RGB565 frame is 153,600 bytes (at least 24.576 ms on the wire).
-No exact public source was found for the stock `/vendor_dlkm/lib/modules/msm_drm.ko`.
-The [binary reconstruction](../findings/2026-10-31-05-spi-driver-reconstruction.md)
-records its hash, build ID and vermagic.
+The Sitronix `ST7789P3:YKL:240*320:AUA0320206C1` uses `msm_drm.spi_display0=qcom,mdss_spi_st7789p3_qvga_cmd`, SPI mode 0 at 50 MHz. A full 240×320 RGB565 frame is 153,600 bytes (at least 24.576 ms on the wire). No exact public source was found for the stock `/vendor_dlkm/lib/modules/msm_drm.ko`. The [binary reconstruction](../findings/2026-10-31-05-spi-driver-reconstruction.md) records its hash, build ID and vermagic.
 
-In the stock binary, `_sde_plane_atomic_update()` calls `spi_display_update_fb()`
-for **each plane**. It passes dimensions, pitch and format, but no position,
-crop, blending, or layer order. Each plane is copied to `(0,0)` of the same
-full-screen buffer. The worker snapshots that buffer under a mutex, waits
-for TE (the panel's tearing-effect signal), sets the full panel window and
-calls `spi_sync()`. There is no partial-window transfer or composition step.
+In the stock binary, `_sde_plane_atomic_update()` calls `spi_display_update_fb()` for **each plane**. It passes dimensions, pitch and format, but no position, crop, blending, or layer order. Each plane is copied to `(0,0)` of the same full-screen buffer. The worker snapshots that buffer under a mutex, waits for TE (the panel's tearing-effect signal), sets the full panel window and calls `spi_sync()`. There is no partial-window transfer or composition step.
 
 ## What the one-key traces establish
 
-- [Stock KaiOS](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-01-stock-kaios-control.md):
-  16 precomposed full-screen `BG16` updates (512-byte pitch), 18 transfers.
-  The stable panel's median transfer already exceeded one TE interval (25.016 vs 16.746 ms).
-- [Unpatched GSI](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-03-gsi-adb-root.md):
-  96 `AB24` submissions (93 full-screen, three `31×14`), including pairs in
-  the same commit; 98 frame transfers plus ten window commands. Even the
-  [full-screen test client](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-04-fullscreen-client-control.md)
-  submitted two `240×21` and two full-screen planes. The screenshot changed
-  correctly; after five frame transfers the panel was gray.
-- [Freezing the staging buffer](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-05-spi-driver-control-selection.md)
-  kept the same workload but produced stable gray, not the new image.
-  [Clamping pending transfers to one](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-06-spi-coalescing-control.md)
-  reduced five transfers to four but left stale/corrupt output. Neither
-  control composes a frame. [Frame-rate caps, animations and fence changes](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-10-31-04-display-experiments.md)
-  did not fix the display either.
-- [Full-height driver](../findings/2026-11-01-07-spi-full-height-client.md):
-  default composition still gave four submissions and stale output. With
-  client composition forced, one key produced one `240×320` submission from
-  a `256×320` `AB24` buffer (1024-byte pitch). Two frame transfers still gave
-  correct physical output. All 35 submissions on the animated Lineage welcome
-  screen had that geometry, and the panel stayed correct. Complete contents,
-  not exactly one transfer, distinguished the successful control.
+- [Stock KaiOS](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-01-stock-kaios-control.md): 16 precomposed full-screen `BG16` updates (512-byte pitch), 18 transfers. The stable panel's median transfer already exceeded one TE interval (25.016 vs 16.746 ms).
+- [Unpatched GSI](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-03-gsi-adb-root.md): 96 `AB24` submissions (93 full-screen, three `31×14`), including pairs in the same commit; 98 frame transfers plus ten window commands. Even the [full-screen test client](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-04-fullscreen-client-control.md) submitted two `240×21` and two full-screen planes. The screenshot changed correctly; after five frame transfers the panel was gray.
+- [Freezing the staging buffer](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-05-spi-driver-control-selection.md) kept the same workload but produced stable gray, not the new image. [Clamping pending transfers to one](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-06-spi-coalescing-control.md) reduced five transfers to four but left stale/corrupt output. Neither control composes a frame. [Frame-rate caps, animations and fence changes](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-10-31-04-display-experiments.md) did not fix the display either.
+- [Full-height driver](../findings/2026-11-01-07-spi-full-height-client.md): default composition still gave four submissions and stale output. With client composition forced, one key produced one `240×320` submission from a `256×320` `AB24` buffer (1024-byte pitch). Two frame transfers still gave correct physical output. All 35 submissions on the animated Lineage welcome screen had that geometry, and the panel stayed correct. Complete contents, not exactly one transfer, distinguished the successful control.
 
 ## Persistence and acceptance gates
 
-This GSI ignores `debug.sf.disable_hwc`. [One-shot calls and a one-minute helper](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-08-persistent-client-composition.md)
-did not establish persistence: even after the bounded helper had passed reboot
-and framework-restart checks, privileged transaction `1010` showed the forced
-state resetting within ten seconds on a static screen. The first unbounded
-helper did not execute under the `vendor_file` label. With `vendor_shell_exec`,
-it stayed running; SurfaceFlinger reported forced client composition and no
-device composition, and the user confirmed correct navigation and output after
-extended idle. The [release regression record](../findings/2026-11-01-11-release-display-regression.md)
-distinguishes that device-tested correction from the rebuilt, published images.
+This GSI ignores `debug.sf.disable_hwc`. [One-shot calls and a one-minute helper](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-11-01-08-persistent-client-composition.md) did not establish persistence: even after the bounded helper had passed reboot and framework-restart checks, privileged transaction `1010` showed the forced state resetting within ten seconds on a static screen. The first unbounded helper did not execute under the `vendor_file` label. With `vendor_shell_exec`, it stayed running; SurfaceFlinger reported forced client composition and no device composition, and the user confirmed correct navigation and output after extended idle. The [release regression record](../findings/2026-11-01-11-release-display-regression.md) distinguishes that device-tested correction from the rebuilt, published images.
 
-For a regression, preserve the running state and compare the physical panel
-with the screenshot during a controlled key transition, Setup/SystemUI and
-after idle. A screenshot or a single `CLIENT` layer snapshot is not sufficient.
-The release keeps root ADB and tracing off. On a research build, verify root
-adbd and writable tracefs before comparing one-key plane geometry, frame
-transfers and window commands against stock. Before testing a driver variant,
-derive vbmeta from verified current bytes (a prepared profile had a stale ODM
-descriptor), compare untargeted descriptors, hash-lock inputs and follow the
-[backup, raw-LBA write, read-back and rollback gates](../runbooks/flash-and-verify.md).
+For a regression, preserve the running state and compare the physical panel with the screenshot during a controlled key transition, Setup/SystemUI and after idle. A screenshot or a single `CLIENT` layer snapshot is not sufficient. The release keeps root ADB and tracing off. On a research build, verify root adbd and writable tracefs before comparing one-key plane geometry, frame transfers and window commands against stock. Before testing a driver variant, derive vbmeta from verified current bytes (a prepared profile had a stale ODM descriptor), compare untargeted descriptors, hash-lock inputs and follow the [backup, raw-LBA write, read-back and rollback gates](../runbooks/flash-and-verify.md).

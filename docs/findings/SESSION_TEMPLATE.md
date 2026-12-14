@@ -19,15 +19,11 @@ Do not copy a previous state without checking it.
 
 ## Artifacts
 
-List source and output paths, SHA-256 hashes, build manifests, captures, and
-relevant tool versions. Distinguish host artifacts from bytes read back from
-the device.
+List source and output paths, SHA-256 hashes, build manifests, captures, and relevant tool versions. Distinguish host artifacts from bytes read back from the device.
 
 ## Actions and observations
 
-Record actions in order. Change one experimental variable at a time. For each
-action, record the command or procedure, expected result, actual result, and
-read-back or runtime verification.
+Record actions in order. Change one experimental variable at a time. For each action, record the command or procedure, expected result, actual result, and read-back or runtime verification.
 
 Label statements explicitly when useful:
 
@@ -37,18 +33,15 @@ Label statements explicitly when useful:
 
 ## Conclusions
 
-State only conclusions supported by this session. Link durable conclusions from
-the appropriate file in `../reference/`.
+State only conclusions supported by this session. Link durable conclusions from the appropriate file in `../reference/`.
 
 ## Disproven assumptions
 
-Record failed hypotheses and negative results. A negative result is evidence,
-not a reason to silently remove the attempted approach.
+Record failed hypotheses and negative results. A negative result is evidence, not a reason to silently remove the attempted approach.
 
 ## Mistakes and process corrections
 
-Record unsafe assumptions, missing validation, ambiguous commands, or process
-failures. State the concrete guardrail that prevents recurrence.
+Record unsafe assumptions, missing validation, ambiguous commands, or process failures. State the concrete guardrail that prevents recurrence.
 
 ## Ending state
 
@@ -61,9 +54,6 @@ failures. State the concrete guardrail that prevents recurrence.
 
 ## Safe next step
 
-Name the smallest evidence-gathering action that follows from the conclusions.
-If a prerequisite is unverified, make verification the next step.
+Name the smallest evidence-gathering action that follows from the conclusions. If a prerequisite is unverified, make verification the next step.
 
-When the session is complete, change the status to `complete`. Do not rewrite a
-completed finding to make a later theory appear correct; add a dated correction
-or a new linked session.
+When the session is complete, change the status to `complete`. Do not rewrite a completed finding to make a later theory appear correct; add a dated correction or a new linked session.
