@@ -8,8 +8,9 @@ USB `05c6:9008` and 512-byte eMMC sectors.
 
 ## Read and write handshakes
 
-- **Reads** (`r`, `rs`, `rf`, `rl`, `printgpt`) require `--skipresponse`:
-  the programmer sends raw data without the XML ACK the client expects.
+- **Reads** (`r`, `rs`, `rf`, `rl`, `printgpt`, `getactiveslot`) require
+  `--skipresponse`: the programmer sends raw data without the XML ACK the
+  client expects.
 - **Writes and erases** (`w`, `ws`, `wf`, `wl`, `e`) must omit `--skipresponse`.
   Skipping the ready-for-data handshake can leave bytes unchanged and
   desynchronize the next command despite a success message.
@@ -24,6 +25,19 @@ The [vendored read-path fixes](../../tooling/vendor/edlclient/) handle mixed
 dict/bytes ACKs, bound USB retries and empty reads, and tolerate missing
 trailing response keys. They do not validate writes. See the [archived loader observations](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-07-17-01-root-project-inheritance.md)
 and [raw-LBA verification](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/docs/findings/2026-10-31-03-first-android-flash.md).
+
+## Where the identity block appears
+
+`HWID` is printed during the Sahara handshake, and `Chip serial num`,
+`firehose - serial_num`, `firehose - total_blocks` and `firehose - block_size`
+appear in the programmer's startup log. Both appear only on the first client
+connection after a fresh EDL entry. A client that reconnects to an
+already-running programmer sees `Mode detected: firehose` and no identity
+lines. The installer therefore captures the identity on its first connection,
+reuses it for the target-backup and flash steps, and passes it to `backup.sh`
+through `T440W_IDENTITY_JSON`, so the backup receipt can still be bound when
+`rf` runs on a reconnected programmer. A reconnect that does print an identity
+must match the captured one.
 
 ## Leaving EDL
 
