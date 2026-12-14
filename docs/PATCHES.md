@@ -9,7 +9,7 @@ The EDL tool in `tooling/vendor/edlclient/` is [bkerler/edl](https://github.com/
 v3.62, **vendored on purpose** so the fixes below survive and don't have to be
 re-applied to a fresh `pip install`. Stock `edl` 3.62 hangs or crashes on the
 TCL Flip 4's firehose loader; the one operational rule plus four code fixes
-below make it work.
+below make it work. One unused upstream module is also removed (section 5).
 
 If you ever re-pull upstream `edl`, you'll need to re-apply the equivalent
 changes (or keep using this vendored copy).
@@ -162,7 +162,10 @@ errval = rsp[2] if (isinstance(rsp, dict) and 2 in rsp) else info
 return response(resp=resp, data=resData, error=errval)
 ```
 
+## 5. Removed: `Library/cryptutils.py`
+
+Upstream's `cryptutils.py` holds AES (GCM, CBC, ECB, CTR, CCM), CMAC, RSA-PSS and hash helpers. Nothing in the vendored client or the repository imports it, statically or dynamically, so it was deleted along with its only dependency, `pycryptodomex`. Its ECB use was the source of five CodeQL `py/weak-cryptographic-algorithm` alerts ([#34](https://github.com/ambercaravalho/tcl-flip-4-android/issues/34)). If a re-pulled upstream needs it, restore it from bkerler/edl v3.62 and add `pycryptodomex` back to `requirements.txt`.
+
 ---
 
-These changes are read-path only. They make failures bounded and correct; they
-do not alter what data is read from the device.
+The code fixes are read-path only. They make failures bounded and correct; they do not alter what data is read from the device.
