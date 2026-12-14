@@ -28,6 +28,11 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
   `~/T440W-backups` outside the repository, warns about cloud-synced folders,
   and accepts `--backup-dir`.
 - CI also runs the tests on Python 3.10.
+- The guided installer starts with a summary of its steps, time estimates,
+  the phrases you will type and the features that are not release-tested,
+  and asks you to continue.
+- After the post-boot checks pass, the installer offers to install Magisk
+  Manager. ADB stays non-root and apps stay denied until you grant them.
 - A test that checks every EDL command the installer and shell scripts build
   against the vendored client's usage, including the rule that reads use
   `--skipresponse` and writes never do.
@@ -42,6 +47,14 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 - A phone that already carries the release is reported as installed instead
   of being backed up and flashed again.
 - Verifying already-downloaded images shows progress.
+- The EDL prompt explains both ways to enter EDL mode.
+- A wrong phone model, storage layout, partition table or active slot now
+  produces a plain error that says what is wrong and that nothing was written.
+- The post-boot checks run unless you decline, and read the expected build
+  fingerprint, SDK, ABI and slot from
+  `tooling/releases/v0.1.0-postboot.json` instead of the script.
+- `setup.sh` points to the guided installer, `check-device.sh` points to the
+  install guide, and `backup.sh` sets up its Python environment when needed.
 
 ### Fixed
 

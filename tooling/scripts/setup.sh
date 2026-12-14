@@ -39,10 +39,11 @@ cat <<'EOF'
 
 Setup complete.
 
-Next steps:
-  1. Put the phone in EDL mode and connect USB (see README).
-  2. tooling/scripts/check-device.sh        # confirm the 9008 device is visible
-  3. tooling/scripts/backup.sh              # make a full backup
+Next step: run the guided installer, which checks the phone, backs it up and
+installs the release:
 
-On Linux, you may also need the udev rules in tooling/linux/ (see README).
+  tooling/scripts/install-release.sh
+
+Read docs/guides/install.md first. On Linux it also explains the udev rule
+the phone needs in EDL mode.
 EOF

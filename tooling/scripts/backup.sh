@@ -14,6 +14,12 @@ cd "$DIR"
 OUT="${1:-artifacts/backups/flip4-full-emmc.img}"
 LOADER="tooling/loader/flip-4-edl.bin"
 
+if [[ ! -x .venv/bin/python ]] ||
+   ! PYTHONPATH="$DIR/tooling/vendor" .venv/bin/python -c \
+      'import edlclient, usb.core' >/dev/null 2>&1; then
+  tooling/scripts/setup.sh
+fi
+
 if [[ -e "$OUT" || -e "$OUT.receipt.json" ]]; then
   echo "error: refusing to overwrite an existing backup or receipt: $OUT" >&2
   echo "Choose a new output path and preserve the existing files." >&2

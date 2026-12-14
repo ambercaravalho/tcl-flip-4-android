@@ -4,7 +4,9 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,6 +15,7 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO_ROOT / "tooling/scripts"
+INSTALLER_SOURCE = SCRIPTS / "install-release.py"
 sys.path.insert(0, str(SCRIPTS))
 
 import t440w_install_lib as install_lib
@@ -574,6 +577,165 @@ class StopFlow(Exception):
     pass
 
 
+class MessageTests(unittest.TestCase):
+    def test_plan_lists_steps_phrases_times_and_untested_features(self) -> None:
+        manifest, assets = install_lib.load_release()
+        output = io.StringIO()
+        with (
+            mock.patch("builtins.input", return_value="y"),
+            mock.patch("sys.stdout", output),
+        ):
+            install_release.confirm_install_plan(manifest, assets)
+        text = output.getvalue()
+        self.assertIn("BACKUP SAFE", text)
+        self.assertIn(install_release.flash_phrase(manifest["release"]), text)
+        self.assertIn("about 15 minutes", text)
+        self.assertIn("Not release-tested yet: telephony", text)
+        with (
+            mock.patch("builtins.input", return_value=""),
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            with self.assertRaises(SystemExit):
+                install_release.confirm_install_plan(manifest, assets)
+
+    def test_flash_asks_for_the_phrase_shown_in_the_plan(self) -> None:
+        source = INSTALLER_SOURCE.read_text(encoding="utf-8")
+        self.assertEqual(source.count("FLASH T440W"), 1)
+        self.assertIn("flash_phrase(release),", source)
+
+    def test_edl_prompt_explains_both_entry_methods(self) -> None:
+        self.assertIn("adb reboot edl", install_release.EDL_ENTRY_PROMPT)
+        self.assertIn("hold both volume keys", install_release.EDL_ENTRY_PROMPT)
+
+    def test_identity_errors_name_the_problem(self) -> None:
+        manifest = {
+            "device": {
+                "hwid": "0x002980e100420071",
+                "total_sectors": 61079552,
+                "sector_size": 512,
+            }
+        }
+        cases = {
+            "wrong phone model": {**IDENTITY, "hwid": "0x0000000000000000"},
+            "unsupported storage layout": {**IDENTITY, "total_blocks": 1},
+        }
+        for message, identity in cases.items():
+            with self.subTest(message=message), self.assertRaises(SystemExit) as raised:
+                install_lib.check_edl_identity(identity, manifest)
+            self.assertIn(message, str(raised.exception))
+            self.assertIn("Nothing was written", str(raised.exception))
+
+    def test_slot_a_error_points_to_the_tracking_issue(self) -> None:
+        message = install_release.slot_error("a", "v-test", "Nothing was written.")
+        self.assertIn("slot A is active", message)
+        self.assertIn("slot B", message)
+        self.assertIn("/issues/11", message)
+
+
+class PostBootTests(unittest.TestCase):
+    def _run(self, answers: list[str], *, checks_pass: bool = True) -> mock.Mock:
+        run = mock.Mock(
+            return_value=mock.Mock(returncode=0 if checks_pass else 1)
+        )
+        with (
+            mock.patch.object(install_release.subprocess, "run", run),
+            mock.patch("builtins.input", side_effect=answers),
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            install_release.run_post_boot_steps()
+        return run
+
+    def test_checks_run_by_default_and_magisk_is_opt_in(self) -> None:
+        run = self._run(["", ""])
+        self.assertEqual(run.call_count, 1)
+        self.assertTrue(run.call_args.args[0][0].endswith("verify-post-boot.sh"))
+
+    def test_magisk_install_uses_the_tracked_apk_path(self) -> None:
+        run = self._run(["", "y"])
+        apk = install_lib.load_postboot_expectations()["magisk_manager_apk"]
+        self.assertEqual(
+            run.call_args.args[0], ["adb", "shell", "pm", "install", "-r", "-g", apk]
+        )
+
+    def test_declining_checks_skips_everything(self) -> None:
+        self.assertEqual(self._run(["n"]).call_count, 0)
+
+    def test_failed_checks_stop_before_magisk(self) -> None:
+        with self.assertRaises(SystemExit):
+            self._run([""], checks_pass=False)
+
+    def _run_script_with_fake_adb(self, fingerprint: str) -> subprocess.CompletedProcess[str]:
+        expected = install_lib.load_postboot_expectations()
+        props = {
+            "ro.boot.slot_suffix": expected["slot_suffix"],
+            "ro.build.version.sdk": expected["sdk"],
+            "ro.product.cpu.abi": expected["abi"],
+            "ro.debuggable": "0",
+            "ro.force_debuggable": "",
+            "service.adb.root": "0",
+            "ro.build.fingerprint": fingerprint,
+        }
+        cases = "\n".join(
+            f'    "shell getprop {name}") echo "{value}" ;;'
+            for name, value in props.items()
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            adb = Path(directory) / "adb"
+            adb.write_text(
+                "#!/usr/bin/env bash\n"
+                'case "$*" in\n'
+                f"{cases}\n"
+                '    "shell getenforce") echo Enforcing ;;\n'
+                '    "shell id") echo "uid=2000(shell)" ;;\n'
+                '    "root") exit 1 ;;\n'
+                '    shell\\ su*) echo 1 ;;\n'
+                "esac\n",
+                encoding="utf-8",
+            )
+            adb.chmod(0o755)
+            return subprocess.run(
+                ["bash", str(SCRIPTS / "verify-post-boot.sh")],
+                env={**os.environ, "PATH": f"{directory}:{os.environ['PATH']}"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+    def test_post_boot_script_reads_tracked_expectations(self) -> None:
+        fingerprint = install_lib.load_postboot_expectations()["fingerprint"]
+        passed = self._run_script_with_fake_adb(fingerprint)
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        self.assertIn(f"OK    fingerprint: {fingerprint}", passed.stdout)
+        failed = self._run_script_with_fake_adb("other/build:user/release-keys")
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("FAIL  fingerprint", failed.stderr)
+
+    def test_expectations_are_tracked_and_validated(self) -> None:
+        expected = install_lib.load_postboot_expectations()
+        manifest, _ = install_lib.load_release()
+        self.assertIn(manifest["device"]["product"], expected["fingerprint"])
+        self.assertEqual(expected["slot_suffix"], f"_{manifest['device']['target_slot']}")
+        script = (SCRIPTS / "verify-post-boot.sh").read_text(encoding="utf-8")
+        self.assertNotIn(expected["fingerprint"], script)
+        good = json.loads(
+            install_lib.POSTBOOT_EXPECTATIONS.read_text(encoding="utf-8")
+        )
+        bad_values = {
+            "release": "v9.9.9",
+            "magisk_manager_apk": "/system/x.apk; reboot",
+            "fingerprint": "",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "postboot.json"
+            for field, value in bad_values.items():
+                with self.subTest(field=field):
+                    path.write_text(
+                        json.dumps({**good, field: value}), encoding="utf-8"
+                    )
+                    with self.assertRaises(SystemExit):
+                        install_lib.load_postboot_expectations(path)
+
+
 class HostPreflightTests(unittest.TestCase):
     def setUp(self) -> None:
         repo = tempfile.TemporaryDirectory()
@@ -788,6 +950,7 @@ class GuidedOrderingTests(unittest.TestCase):
         for patcher in (
             mock.patch.object(install_release, "REPO_ROOT", self.root),
             mock.patch.object(install_release, "check_host_tools"),
+            mock.patch.object(install_release, "confirm_install_plan"),
             mock.patch.object(
                 install_release,
                 "choose_backup_dir",

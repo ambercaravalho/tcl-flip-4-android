@@ -51,7 +51,7 @@ if dev is not None:
     sys.exit(0)
 
 print("NOT FOUND: no 05c6:9008 device.")
-print("- Make sure the phone is in EDL mode (see README: Entering EDL mode).")
+print("- Make sure the phone is in EDL mode (see docs/guides/install.md).")
 print("- Use a data-capable USB cable and a direct port (not a hub).")
 sys.exit(1)
 PY

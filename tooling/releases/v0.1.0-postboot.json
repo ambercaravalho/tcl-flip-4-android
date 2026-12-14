@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "release": "v0.1.0",
+  "slot_suffix": "_b",
+  "sdk": "34",
+  "abi": "armeabi-v7a",
+  "fingerprint": "TCL/gflip5gtmo/pitti_32go:14/UKQ1.241125.001/jenkins12220921:user/test-keys",
+  "magisk_manager_apk": "/system/etc/t440w/release/Magisk-v31.1.apk"
+}

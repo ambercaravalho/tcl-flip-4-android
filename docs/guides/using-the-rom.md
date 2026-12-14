@@ -31,7 +31,8 @@ Also verify the display and every physical control yourself.
 microG Services and Companion are included. Aurora Store supports anonymous
 login, normal downloads, and Android's Session Installer.
 
-Install Magisk Manager after the post-boot checks:
+The guided installer offers to install Magisk Manager after the post-boot
+checks pass. To install it later yourself:
 
 ```bash
 adb shell pm install -r -g /system/etc/t440w/release/Magisk-v31.1.apk
