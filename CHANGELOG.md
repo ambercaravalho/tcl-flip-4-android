@@ -23,6 +23,7 @@ Tooling and documentation prerelease. The installer still installs the unchanged
 - Python 3.11 or newer is now required; 3.10 reached end of life in October 2026. On Ubuntu 22.04, which ships 3.10, install a newer Python (for example `uv python install 3.12`) and pass it to `tooling/scripts/setup.sh`.
 - The EDL client's command-line parser is now `docopt-ng`, the maintained fork of `docopt` 0.6.2. It parses every command the installer and scripts use identically, and no longer prints SyntaxWarnings on Python 3.14.
 - CI installs the requirements on Python 3.11 and the current Python, checks that the EDL client loads, and uses `actions/checkout` v7 and `actions/setup-python` v7. Dependabot now also proposes Python dependency updates.
+- GitHub Actions run selectively: CI once per pull request, CodeQL when a release is published, monthly and on demand, and Dependabot monthly.
 
 ### Security
 
