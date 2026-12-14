@@ -10,7 +10,9 @@ if [[ ! -x .venv/bin/python ]] ||
   tooling/scripts/setup.sh
 fi
 
-if [[ $# -eq 0 ]]; then
-  set -- --guided
-fi
+case " $* " in
+  *" --guided "* | *" --verify-installed "* | *" --probe-edl "* | \
+  *" --backup-targets "* | *" --flash "* | *" -h "* | *" --help "*) ;;
+  *) set -- --guided "$@" ;;
+esac
 exec .venv/bin/python tooling/scripts/install-release.py "$@"

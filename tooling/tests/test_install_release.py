@@ -574,6 +574,125 @@ class StopFlow(Exception):
     pass
 
 
+class HostPreflightTests(unittest.TestCase):
+    def setUp(self) -> None:
+        repo = tempfile.TemporaryDirectory()
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(repo.cleanup)
+        self.addCleanup(outside.cleanup)
+        self.repo = Path(repo.name).resolve()
+        self.outside = Path(outside.name).resolve()
+        patcher = mock.patch.object(install_release, "REPO_ROOT", self.repo)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_backup_dir_must_be_absolute_and_outside_repo(self) -> None:
+        self.assertEqual(
+            install_release.validate_backup_dir(str(self.outside / "b")),
+            self.outside / "b",
+        )
+        for bad in ("relative/backups", str(self.repo / "artifacts/backups")):
+            with self.subTest(path=bad), self.assertRaises(SystemExit):
+                install_release.validate_backup_dir(bad)
+        (self.outside / "file").write_text("x", encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            install_release.validate_backup_dir(str(self.outside / "file"))
+
+    def test_session_full_backup_accepts_legacy_and_outside_paths(self) -> None:
+        self.assertEqual(
+            install_release.session_full_backup_path("artifacts/backups/full.img"),
+            self.repo / "artifacts/backups/full.img",
+        )
+        outside = self.outside / "full.img"
+        self.assertEqual(
+            install_release.session_full_backup_path(str(outside)), outside
+        )
+        for bad in (
+            str(self.repo / "evidence/full.img"),
+            str(self.outside / "full.txt"),
+            "../full.img",
+        ):
+            with self.subTest(path=bad), self.assertRaises(SystemExit):
+                install_release.session_full_backup_path(bad)
+
+    def test_default_backup_dir_is_outside_repo(self) -> None:
+        with (
+            mock.patch.object(Path, "home", return_value=self.outside),
+            mock.patch("builtins.input", return_value=""),
+        ):
+            chosen = install_release.choose_backup_dir(None)
+        self.assertEqual(chosen, self.outside / "T440W-backups")
+
+    def test_cloud_synced_backup_dir_needs_confirmation(self) -> None:
+        synced = self.outside / "Library/CloudStorage/Dropbox/backups"
+        self.assertTrue(install_release.looks_cloud_synced(synced))
+        self.assertFalse(install_release.looks_cloud_synced(self.outside / "b"))
+        with mock.patch("builtins.input", return_value="n"):
+            with self.assertRaises(SystemExit):
+                install_release.choose_backup_dir(synced)
+        with mock.patch("builtins.input", return_value="y"):
+            self.assertEqual(install_release.choose_backup_dir(synced), synced)
+
+    def test_space_needs_cover_backup_images_and_readbacks(self) -> None:
+        manifest = {
+            "release": "v-test",
+            "device": {"total_sectors": 100, "sector_size": 512},
+        }
+        release_dir = self.repo / "artifacts/releases/v-test"
+        release_dir.mkdir(parents=True)
+        (release_dir / "first.img").write_bytes(b"a")
+        full = self.outside / "full.img"
+        needs = install_release.space_needs(manifest, RANGE_ASSETS, {}, full)
+        self.assertEqual(
+            [(path, size) for path, size, _ in needs],
+            [
+                (self.outside, 51200),
+                (release_dir, 5),
+                (self.repo / "artifacts/backups", 18),
+            ],
+        )
+        full.write_bytes(b"")
+        resumed = install_release.space_needs(
+            manifest,
+            RANGE_ASSETS,
+            {"target_backup": "artifacts/backups/pre-v-test/x"},
+            full,
+        )
+        self.assertEqual(
+            [size for _, size, _ in resumed], [5, 12]
+        )
+
+    def test_free_space_is_summed_per_disk_and_aborts_early(self) -> None:
+        usage = mock.Mock(free=install_release.SPACE_MARGIN + 10)
+        needs = [(self.outside / "a", 6, "one"), (self.outside / "b", 4, "two")]
+        with mock.patch.object(install_release.shutil, "disk_usage", return_value=usage):
+            install_release.check_free_space(needs)
+            needs.append((self.outside / "c", 1, "three"))
+            with self.assertRaises(SystemExit) as raised:
+                install_release.check_free_space(needs)
+        self.assertIn("one, two, three", str(raised.exception))
+        self.assertIn("Nothing was downloaded or written", str(raised.exception))
+
+    def test_host_tools_explain_missing_adb_and_libusb(self) -> None:
+        class NoBackendError(Exception):
+            pass
+
+        core = mock.Mock(NoBackendError=NoBackendError)
+        usb = mock.Mock(core=core)
+        output = io.StringIO()
+        with (
+            mock.patch.dict(sys.modules, {"usb": usb, "usb.core": core}),
+            mock.patch.object(install_release.shutil, "which", return_value=None),
+            mock.patch("sys.stdout", output),
+        ):
+            install_release.check_host_tools()
+            self.assertIn("adb was not found", output.getvalue())
+            core.find.side_effect = NoBackendError()
+            with self.assertRaises(SystemExit) as raised:
+                install_release.check_host_tools()
+        self.assertIn("libusb", str(raised.exception))
+
+
 class VerifyInstalledTests(unittest.TestCase):
     def _verify(
         self, live: dict[str, bytes], *, quick: bool = False, slot: str = "b"
@@ -662,8 +781,22 @@ class GuidedOrderingTests(unittest.TestCase):
 
             return side_effect
 
+        backups = tempfile.TemporaryDirectory()
+        self.addCleanup(backups.cleanup)
+        self.backup_dir = Path(backups.name).resolve()
+
         for patcher in (
             mock.patch.object(install_release, "REPO_ROOT", self.root),
+            mock.patch.object(install_release, "check_host_tools"),
+            mock.patch.object(
+                install_release,
+                "choose_backup_dir",
+                side_effect=record("backup-dir", lambda: self.backup_dir),
+            ),
+            mock.patch.object(install_release, "space_needs", return_value=[]),
+            mock.patch.object(
+                install_release, "check_free_space", side_effect=record("space")
+            ),
             mock.patch.object(
                 install_release, "wait_for_edl", side_effect=record("wait")
             ),
@@ -704,7 +837,14 @@ class GuidedOrderingTests(unittest.TestCase):
     def test_device_checks_run_before_download(self) -> None:
         with self.assertRaises(StopFlow):
             self._run()
-        self.assertEqual(self.calls, ["wait", "probe", "slot", "quick", "assets"])
+        self.assertEqual(
+            self.calls,
+            ["wait", "probe", "slot", "quick", "backup-dir", "space", "assets"],
+        )
+        session = install_release.load_guided_session("v-test")
+        full_backup = Path(session["full_backup"])
+        self.assertTrue(full_backup.is_absolute())
+        self.assertEqual(full_backup.parent, self.backup_dir)
 
     def test_slot_a_fails_before_download(self) -> None:
         self.slot = "a"
@@ -748,12 +888,13 @@ class GuidedOrderingTests(unittest.TestCase):
             {
                 "schema": 1,
                 "release": "v-test",
+                "full_backup": "artifacts/backups/full.img",
                 "target_backup": "artifacts/backups/pre-v-test/x",
             }
         )
         with self.assertRaises(StopFlow):
             self._run()
-        self.assertEqual(self.calls, ["wait", "probe", "slot", "assets"])
+        self.assertEqual(self.calls, ["wait", "probe", "slot", "space", "assets"])
 
     def test_reprobe_after_download_uses_captured_identity(self) -> None:
         self.assets.side_effect = lambda *args: (self.root, {})
@@ -796,8 +937,12 @@ class GuidedOrderingTests(unittest.TestCase):
         archived = json.loads((archive / "session.json").read_text(encoding="utf-8"))
         self.assertTrue(archived["flash_complete"])
         self.assertTrue((archive / "identity.json").is_file())
-        self.assertFalse(session_path.exists())
-        self.assertEqual(self.calls, ["wait", "probe", "slot", "quick", "assets"])
+        fresh = json.loads(session_path.read_text(encoding="utf-8"))
+        self.assertNotIn("flash_complete", fresh)
+        self.assertEqual(
+            self.calls,
+            ["wait", "probe", "slot", "quick", "backup-dir", "space", "assets"],
+        )
 
 
 if __name__ == "__main__":

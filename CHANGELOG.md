@@ -21,6 +21,13 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
   phone with the release without writing anything.
 - Rerunning the guided installer after a completed install offers to verify
   the phone, start a new session (archiving the old session file), or exit.
+- Host checks before any device step: Python 3.10 or newer, libusb (with
+  install hints), adb (warning only), USB permissions on Linux (pointing to
+  the udev rule), and free space on each disk computed from the release.
+- The guided installer asks where to put the full backup, defaults to
+  `~/T440W-backups` outside the repository, warns about cloud-synced folders,
+  and accepts `--backup-dir`.
+- CI also runs the tests on Python 3.10.
 - A test that checks every EDL command the installer and shell scripts build
   against the vendored client's usage, including the rule that reads use
   `--skipresponse` and writes never do.

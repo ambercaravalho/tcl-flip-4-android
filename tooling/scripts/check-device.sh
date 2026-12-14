@@ -14,6 +14,7 @@ if [[ ! -x "$PY" ]]; then
 fi
 
 exec "$PY" - <<'PY'
+import os
 import sys
 try:
     import usb.core
@@ -21,8 +22,31 @@ except Exception as e:
     print("error: pyusb not available:", e)
     sys.exit(2)
 
-dev = usb.core.find(idVendor=0x05c6, idProduct=0x9008)
+try:
+    dev = usb.core.find(idVendor=0x05c6, idProduct=0x9008)
+except usb.core.NoBackendError:
+    print("error: the libusb library was not found.")
+    if sys.platform == "darwin":
+        print("- Install it with: brew install libusb")
+        print("- On Apple silicon, if it is installed but still not found, run with")
+        print("  DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib")
+    else:
+        print("- Debian/Ubuntu: sudo apt install libusb-1.0-0")
+        print("- Fedora: sudo dnf install libusb1")
+    sys.exit(2)
+
 if dev is not None:
+    node = f"/dev/bus/usb/{dev.bus:03d}/{dev.address:03d}"
+    if (
+        sys.platform.startswith("linux")
+        and os.path.exists(node)
+        and not os.access(node, os.R_OK | os.W_OK)
+    ):
+        print(f"FOUND, but this user cannot open the EDL device ({node}).")
+        print("Install the udev rule, then unplug and reconnect the phone:")
+        print("  sudo cp tooling/linux/51-edl.rules /etc/udev/rules.d/")
+        print("  sudo udevadm control --reload-rules && sudo udevadm trigger")
+        sys.exit(3)
     print("OK: Qualcomm EDL device detected (05c6:9008). Ready for edl commands.")
     sys.exit(0)
 
