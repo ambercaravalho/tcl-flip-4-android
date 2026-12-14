@@ -10,4 +10,7 @@ if [[ ! -x .venv/bin/python ]] ||
   tooling/scripts/setup.sh
 fi
 
-exec .venv/bin/python tooling/scripts/install-release.py --guided
+if [[ $# -eq 0 ]]; then
+  set -- --guided
+fi
+exec .venv/bin/python tooling/scripts/install-release.py "$@"
