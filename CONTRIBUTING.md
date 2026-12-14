@@ -48,7 +48,8 @@ The unit tests use only the Python standard library:
 python3 -m unittest discover -s tooling/tests
 ```
 
-CI runs them on macOS and Linux, along with `bash -n` on the shell scripts.
+CI runs them on Linux with the current Python and Python 3.10, along with
+`bash -n` on the shell scripts.
 
 ## Repository layout
 

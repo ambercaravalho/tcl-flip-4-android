@@ -10,7 +10,7 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 ### Added
 
 - Continuous integration runs the tooling tests and shell syntax checks on
-  macOS and Linux for every pull request.
+  Linux for every pull request.
 - Issue forms for device reports, bugs and feature requests, plus a pull
   request template.
 - `CONTRIBUTING.md`, `SECURITY.md` and this changelog.
