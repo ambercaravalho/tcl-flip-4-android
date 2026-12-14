@@ -293,20 +293,11 @@ or the proprietary signed programmer (`tooling/loader/flip-4-edl.bin`).
 
 {rows}
 
-## Display module source gap
+## Kernel module source gap
 
-`vendor_dlkm_b-full-height-client.img` contains a binary-patched
-`/lib/modules/msm_drm.ko`. The stock module is SHA-256
-`39f972853c5acb061a3964a48cf6bf0ff375b55dc216e537c69e76c290755065`;
-the patched module is
-`89febd510f7aa939ce8a20943038f0beab67d1d59a49ce48110dc229b624cf50`.
-The exact matching TCL Linux 6.1 source is unavailable. TCL's available
-`gflip65dish` and T440G disclosures contain unrelated 4.19/5.15 trees.
+`vendor_dlkm_b-full-height-client.img` is a complete copy of the phone's `vendor_dlkm` partition. It contains 190 kernel modules built by TCL for Linux `6.1.78-android14-11`, all tagged `GPL`, `GPL v2` or `Dual BSD/GPL`. One of them, `/lib/modules/msm_drm.ko`, is binary-patched: the stock module is SHA-256 `39f972853c5acb061a3964a48cf6bf0ff375b55dc216e537c69e76c290755065` and the patched module is `89febd510f7aa939ce8a20943038f0beab67d1d59a49ce48110dc229b624cf50`. The other 189 are TCL's stock binaries.
 
-`tooling/scripts/patch-msm-drm-spi.py` records every instruction replacement,
-and the reconstruction finding records the recovered behavior. Those materials
-do not constitute the missing corresponding source. Redistribution of the
-prebuilt GPL module therefore retains an unresolved compliance risk.
+The matching TCL Linux 6.1 source is not public. TCL's available `gflip65dish` and T440G disclosures contain unrelated 4.19/5.15 trees. `tooling/scripts/patch-msm-drm-spi.py` records every instruction replacement, and the reconstruction finding records the recovered behavior; those materials do not constitute the missing corresponding source. Redistribution of these prebuilt GPL modules therefore retains an unresolved compliance risk. The source request to TCL and its status are recorded in `docs/reference/gpl-source-status.md` and tracked in https://github.com/ambercaravalho/tcl-flip-4-android/issues/29.
 
 ## Other notices
 
