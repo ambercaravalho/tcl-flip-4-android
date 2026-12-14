@@ -4,6 +4,12 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+
+- The installer no longer asks you to press Enter when the phone is already in EDL mode. It asks only when the phone isn't detected.
+- Running `--verify-installed` and then the guided installer in the same EDL session no longer fails the identity check. Each step saves the identity the phone reported. A later step reuses it only when the phone's partition table matches, and otherwise asks you to reset the phone and enter EDL again.
+- Closing input or pressing Ctrl-C at a prompt now stops the installer with a plain message instead of a Python traceback. Before anything is written, the message says nothing was changed. After a partial write, it says not to reboot, to keep the phone in EDL and rerun the installer, and names the folder holding the session's read-backs.
+
 ## [0.1.2] - 2026-12-14
 
 Tooling and documentation prerelease. The installer still installs the unchanged v0.1.0 images; a phone already running v0.1.0 does not need to be reflashed.

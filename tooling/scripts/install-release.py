@@ -45,6 +45,16 @@ EDL_ENTRY_PROMPT = (
     "  - otherwise: power off, hold both volume keys, and connect USB\n"
     "Then press Enter."
 )
+NOTHING_CHANGED = "nothing was changed"
+
+
+def ask(prompt: str, *, on_end: str = NOTHING_CHANGED) -> str:
+    """Read one answer; end of input or Ctrl-C aborts with a plain message."""
+    try:
+        return input(prompt)
+    except (EOFError, KeyboardInterrupt):
+        print()
+        raise SystemExit(f"aborted: input ended; {on_end}") from None
 
 
 def format_size(size: int) -> str:
@@ -545,6 +555,7 @@ def probe_live(
     log_dir: Path,
     *,
     known_identity: dict[str, Any] | None = None,
+    cached_identity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     log_dir.mkdir(parents=True, exist_ok=True)
     output = run_edl(
@@ -553,8 +564,17 @@ def probe_live(
         log_dir / "printgpt.log",
         capture=True,
     )
+    cached_gpt = None
     if known_identity is None:
-        identity = install.parse_edl_identity(output, manifest)
+        captured = install.parse_edl_identity_block(output)
+        if captured is None and cached_identity is not None:
+            identity = {
+                field: cached_identity[field] for field in install.IDENTITY_FIELDS
+            }
+            install.check_edl_identity(identity, manifest)
+            cached_gpt = cached_identity["primary_gpt_sha256"]
+        else:
+            identity = install.parse_edl_identity(output, manifest)
     else:
         captured = install.parse_edl_identity_block(output)
         if captured is None:
@@ -588,10 +608,52 @@ def probe_live(
         verify_reference_gpt(parts, manifest, assets)
         identity["primary_gpt_sha256"] = sha256_file(gpt_path)
         identity["gpt_geometry_sha256"] = gpt_geometry_sha256(parts)
+    if cached_gpt is not None:
+        if identity["primary_gpt_sha256"] != cached_gpt:
+            raise SystemExit(
+                "error: the programmer was already running and this phone's "
+                "partition table does not match the identity saved by the "
+                "previous step, so its identity cannot be confirmed. Reset the "
+                "phone (unplug USB, hold Power for ~10s) and enter EDL again. "
+                "Nothing was written."
+            )
+        print(
+            "OK  reusing the identity saved by the previous step in this EDL "
+            "session (the programmer was already running; the partition table "
+            "matches)"
+        )
     print(
         "OK  live T440W identity and exact GPT geometry  "
         f"{identity['gpt_geometry_sha256']}"
     )
+    return identity
+
+
+def edl_identity_cache() -> Path:
+    # The last identity the programmer printed, with the primary GPT hash that
+    # binds it to one phone. Contains serials, so it stays under artifacts/.
+    return REPO_ROOT / "artifacts/install/last-edl-identity.json"
+
+
+def save_edl_identity(identity: dict[str, Any]) -> None:
+    install.write_json(
+        edl_identity_cache(),
+        {
+            **{field: identity[field] for field in install.IDENTITY_FIELDS},
+            "primary_gpt_sha256": identity["primary_gpt_sha256"],
+        },
+    )
+
+
+def load_edl_identity() -> dict[str, Any] | None:
+    path = edl_identity_cache()
+    if not path.is_file():
+        return None
+    identity = install.load_identity_file(path)
+    digest = load_json(path).get("primary_gpt_sha256")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        return None
+    identity["primary_gpt_sha256"] = digest
     return identity
 
 
@@ -833,7 +895,7 @@ def confirm_install_plan(
     print(f"  {flash_phrase(release)}  right before anything is written")
     print()
     print(f"Not release-tested yet: {UNTESTED_FEATURES}.")
-    answer = input("Continue with these limits? [y/N] ").strip().lower()
+    answer = ask("Continue with these limits? [y/N] ").strip().lower()
     if answer not in ("y", "yes"):
         raise SystemExit("aborted: nothing was changed")
 
@@ -846,7 +908,10 @@ def offer_magisk_manager() -> None:
         "Installing it leaves ADB non-root, and every app stays denied until "
         "you grant it in Magisk's Superuser screen."
     )
-    answer = input("Install Magisk Manager now? [y/N] ").strip().lower()
+    answer = ask(
+        "Install Magisk Manager now? [y/N] ",
+        on_end="the release is installed; Magisk Manager was not installed",
+    ).strip().lower()
     if answer not in ("y", "yes"):
         print("Skipped. To install it later, see docs/guides/using-the-rom.md.")
         return
@@ -866,7 +931,11 @@ def offer_magisk_manager() -> None:
 def run_post_boot_steps() -> None:
     print()
     print("Boot the phone, wait for Android, and allow USB debugging if asked.")
-    answer = input("Run the post-boot security checks now? [Y/n] ").strip().lower()
+    answer = ask(
+        "Run the post-boot security checks now? [Y/n] ",
+        on_end="the release is installed and verified; run "
+        "tooling/scripts/verify-post-boot.sh after booting",
+    ).strip().lower()
     if answer not in ("", "y", "yes"):
         print("Skipped. Run tooling/scripts/verify-post-boot.sh after booting.")
         return
@@ -884,10 +953,20 @@ def run_post_boot_steps() -> None:
     offer_magisk_manager()
 
 
-def confirm_exact(prompt: str, phrase: str) -> None:
+def after_writes_message(flash_dir: Path) -> str:
+    return (
+        "part of the release is already written. DO NOT REBOOT: keep the "
+        "phone in EDL and rerun the installer to resume. Session and "
+        f"read-backs: {flash_dir}"
+    )
+
+
+def confirm_exact(
+    prompt: str, phrase: str, *, on_end: str = NOTHING_CHANGED
+) -> None:
     print()
     print(prompt)
-    answer = input(f"Type exactly '{phrase}' to continue: ")
+    answer = ask(f"Type exactly '{phrase}' to continue: ", on_end=on_end)
     if answer != phrase:
         raise SystemExit("aborted: confirmation did not match")
 
@@ -1046,8 +1125,14 @@ def verify_installed(
     release = manifest["release"]
     log_dir = REPO_ROOT / "evidence/logs" / f"verify-{release}"
     identity = probe_live(
-        manifest, assets, loader, log_dir, known_identity=known_identity
+        manifest,
+        assets,
+        loader,
+        log_dir,
+        known_identity=known_identity,
+        cached_identity=None if known_identity else load_edl_identity(),
     )
+    save_edl_identity(identity)
     slot = get_active_slot(loader, log_dir / "get-active-slot.log")
     if slot != "b":
         raise SystemExit(
@@ -1208,6 +1293,7 @@ def flash(
                 f"The interrupted write to {target} is partial. Restore its "
                 "verified rollback image before continuing.",
                 f"RESTORE {target}",
+                on_end=after_writes_message(flash_dir),
             )
             if sha256_file(backup_path) != backup_digest:
                 raise SystemExit(f"error: rollback image changed: {backup_path}")
@@ -1260,6 +1346,9 @@ def flash(
             f"This will overwrite {len(remaining)} raw slot-B range(s) on "
             "the connected phone.",
             flash_phrase(release),
+            on_end=(
+                after_writes_message(flash_dir) if completed else NOTHING_CHANGED
+            ),
         )
 
     for asset in remaining:
@@ -1456,7 +1545,7 @@ def choose_backup_dir(cli_value: Path | None) -> Path:
     else:
         print()
         print("The full backup (about 29 GiB) is the only way back to stock.")
-        answer = input(f"Backup folder [{default}]: ").strip()
+        answer = ask(f"Backup folder [{default}]: ").strip()
         backup_dir = validate_backup_dir(answer or str(default))
     if install.looks_cloud_synced(backup_dir):
         print(
@@ -1464,7 +1553,7 @@ def choose_backup_dir(cli_value: Path | None) -> Path:
             "backup holds your personal data and phone identifiers, and "
             "syncing 29 GiB can be slow or incomplete."
         )
-        answer = input("Use it anyway? [y/N] ").strip().lower()
+        answer = ask("Use it anyway? [y/N] ").strip().lower()
         if answer not in ("y", "yes"):
             raise SystemExit("aborted: choose a local backup folder")
     print(f"OK  full backup folder: {backup_dir}")
@@ -1546,13 +1635,16 @@ def edl_present() -> bool:
 
 
 def wait_for_edl(prompt: str = EDL_ENTRY_PROMPT) -> None:
+    if edl_present():
+        print("OK  the phone is already in EDL mode")
+        return
     while True:
         print()
         print(prompt)
-        input()
+        ask("")
         if edl_present():
             return
-        answer = input("EDL was not detected. Retry? [Y/n] ").strip().lower()
+        answer = ask("EDL was not detected. Retry? [Y/n] ").strip().lower()
         if answer in ("", "y", "yes"):
             continue
         raise SystemExit("aborted: no EDL device detected")
@@ -1580,7 +1672,7 @@ def choose_completed_session_action(
     print("  n  start a new install session (archives the old session file;")
     print("     backups stay where they are)")
     print("  e  exit without touching the phone")
-    answer = input("Choose [v/n/E]: ").strip().lower()
+    answer = ask("Choose [v/n/E]: ").strip().lower()
     return {"v": "verify", "n": "new"}.get(answer, "exit")
 
 
@@ -1638,7 +1730,10 @@ def guided_install(
     # multi-gigabyte download.
     wait_for_edl()
     probe_dir = REPO_ROOT / "evidence/logs" / f"install-{release}-probe"
-    identity = probe_live(manifest, assets, loader, probe_dir)
+    identity = probe_live(
+        manifest, assets, loader, probe_dir, cached_identity=load_edl_identity()
+    )
+    save_edl_identity(identity)
     # The programmer only prints the identity block on the first client
     # connection after a fresh EDL entry, so persist it for the backup script
     # and reuse it for the later, reconnecting steps of this session.
@@ -1659,7 +1754,7 @@ def guided_install(
                 "Nothing needs to be downloaded, backed up or written."
             )
             total = sum(asset["size"] for asset in assets)
-            answer = input(
+            answer = ask(
                 "Read every release range to confirm (read-only, "
                 f"{format_size(total)})? [y/N] "
             ).strip().lower()
@@ -1692,11 +1787,10 @@ def guided_install(
     session["assets_verified"] = True
     save_guided_session(session)
 
-    if not edl_present():
-        wait_for_edl(
-            "The phone is no longer in EDL mode. Put it back in EDL mode, "
-            "then press Enter."
-        )
+    wait_for_edl(
+        "The phone is no longer in EDL mode. Put it back in EDL mode, "
+        "then press Enter."
+    )
     recheck_dir = probe_dir / "after-download"
     identity = probe_live(
         manifest, assets, loader, recheck_dir, known_identity=identity
@@ -1728,6 +1822,8 @@ def guided_install(
             f"Copy {full_backup} and {receipt.name} to a second protected "
             "location, such as an external drive, before continuing.",
             "BACKUP SAFE",
+            on_end="nothing was written to the phone; rerun the installer to "
+            "continue with the saved backup",
         )
         session["backup_protected"] = True
         session["protected_backup_sha256"] = backup_digest
@@ -1845,11 +1941,14 @@ def main() -> int:
     if args.probe_edl:
         release = manifest["release"]
         probe_logs = REPO_ROOT / "evidence/logs" / f"install-{release}-probe"
-        probe_live(
-            manifest,
-            assets,
-            loader,
-            probe_logs,
+        save_edl_identity(
+            probe_live(
+                manifest,
+                assets,
+                loader,
+                probe_logs,
+                cached_identity=load_edl_identity(),
+            )
         )
         slot = get_active_slot(loader, probe_logs / "get-active-slot.log")
         if slot != "b":
