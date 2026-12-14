@@ -475,6 +475,7 @@ class IdentityReuseTests(unittest.TestCase):
         log_text: str,
         *,
         known_identity: dict[str, object] | None,
+        cached_identity: dict[str, object] | None = None,
     ) -> dict[str, object]:
         def fake_edl(
             args: list[str], loader: Path, log_path: Path, *, capture: bool = False
@@ -515,6 +516,7 @@ class IdentityReuseTests(unittest.TestCase):
                     Path(directory) / "loader.bin",
                     Path(directory),
                     known_identity=known_identity,
+                    cached_identity=cached_identity,
                 )
 
     def test_reconnect_reuses_identity_captured_at_session_start(self) -> None:
@@ -557,6 +559,46 @@ class IdentityReuseTests(unittest.TestCase):
         for field in install_lib.IDENTITY_FIELDS:
             self.assertEqual(identity[field], IDENTITY[field])
 
+    def test_running_programmer_reuses_saved_identity_for_same_gpt(self) -> None:
+        cached = {**IDENTITY, "primary_gpt_sha256": "a" * 64}
+        identity = self._probe(
+            STALE_LOG, known_identity=None, cached_identity=cached
+        )
+        for field in install_lib.IDENTITY_FIELDS:
+            self.assertEqual(identity[field], IDENTITY[field])
+
+    def test_saved_identity_for_another_gpt_is_rejected(self) -> None:
+        cached = {**IDENTITY, "primary_gpt_sha256": "c" * 64}
+        with self.assertRaises(SystemExit) as raised:
+            self._probe(STALE_LOG, known_identity=None, cached_identity=cached)
+        self.assertIn("partition table does not match", str(raised.exception))
+        self.assertIn("Nothing was written", str(raised.exception))
+
+    def test_fresh_identity_wins_over_saved_identity(self) -> None:
+        cached = {
+            **IDENTITY,
+            "chip_serial": "0xdeadbeef",
+            "primary_gpt_sha256": "c" * 64,
+        }
+        identity = self._probe(
+            IDENTITY_LOG, known_identity=None, cached_identity=cached
+        )
+        self.assertEqual(identity["chip_serial"], IDENTITY["chip_serial"])
+
+    def test_saved_identity_round_trips_with_gpt_hash(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch.object(
+                install_release, "REPO_ROOT", Path(directory)
+            ):
+                self.assertIsNone(install_release.load_edl_identity())
+                install_release.save_edl_identity(
+                    {**LIVE_IDENTITY, "gpt_geometry_sha256": "b" * 64}
+                )
+                loaded = install_release.load_edl_identity()
+        self.assertEqual(
+            loaded, {**IDENTITY, "primary_gpt_sha256": "2" * 64}
+        )
+
     def test_captured_identity_file_is_validated(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "identity.json"
@@ -591,7 +633,11 @@ RANGE_ASSETS = [
     }
     for lba, (target, data) in zip((10, 20, 30), RANGE_DATA.items())
 ]
-LIVE_IDENTITY = {**IDENTITY, "gpt_geometry_sha256": "1" * 64}
+LIVE_IDENTITY = {
+    **IDENTITY,
+    "gpt_geometry_sha256": "1" * 64,
+    "primary_gpt_sha256": "2" * 64,
+}
 
 
 class StopFlow(Exception):
@@ -1127,6 +1173,95 @@ class GuidedOrderingTests(unittest.TestCase):
             self.calls,
             ["wait", "probe", "slot", "quick", "backup-dir", "space", "assets"],
         )
+
+    def test_first_probe_offers_and_refreshes_saved_identity(self) -> None:
+        saved = {**IDENTITY, "primary_gpt_sha256": "3" * 64}
+        install_lib.write_json(install_release.edl_identity_cache(), saved)
+        with self.assertRaises(StopFlow):
+            self._run()
+        self.assertEqual(
+            self.probe.call_args_list[0].kwargs["cached_identity"], saved
+        )
+        self.assertEqual(
+            install_release.load_edl_identity()["primary_gpt_sha256"], "2" * 64
+        )
+
+
+class PromptTests(unittest.TestCase):
+    def test_end_of_input_aborts_with_a_plain_message(self) -> None:
+        for error in (EOFError, KeyboardInterrupt):
+            with (
+                self.subTest(error=error.__name__),
+                mock.patch("builtins.input", side_effect=error),
+                mock.patch("sys.stdout", io.StringIO()),
+                self.assertRaises(SystemExit) as raised,
+            ):
+                install_release.ask("Continue? ")
+            self.assertEqual(
+                str(raised.exception), "aborted: input ended; nothing was changed"
+            )
+
+    def test_abort_after_writes_says_keep_the_phone_in_edl(self) -> None:
+        flash_dir = Path("/tmp/target-backup/flash-v-test")
+        with (
+            mock.patch("builtins.input", side_effect=EOFError),
+            mock.patch("sys.stdout", io.StringIO()),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            install_release.confirm_exact(
+                "Restore first.",
+                "RESTORE odm_b",
+                on_end=install_release.after_writes_message(flash_dir),
+            )
+        message = str(raised.exception)
+        self.assertIn("DO NOT REBOOT", message)
+        self.assertIn("keep the phone in EDL", message)
+        self.assertIn(str(flash_dir), message)
+
+    def test_installer_has_no_bare_input_calls(self) -> None:
+        source = INSTALLER_SOURCE.read_text(encoding="utf-8")
+        self.assertEqual(source.count("input("), 1)
+
+    def test_wait_for_edl_skips_enter_when_phone_is_present(self) -> None:
+        with (
+            mock.patch.object(install_release, "edl_present", return_value=True),
+            mock.patch("builtins.input") as prompt,
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            install_release.wait_for_edl()
+        prompt.assert_not_called()
+
+    def test_wait_for_edl_asks_for_enter_when_phone_is_absent(self) -> None:
+        with (
+            mock.patch.object(
+                install_release, "edl_present", side_effect=[False, True]
+            ),
+            mock.patch("builtins.input", return_value="") as prompt,
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            install_release.wait_for_edl()
+        prompt.assert_called_once()
+
+    def test_verify_installed_saves_identity_for_the_next_step(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                mock.patch.object(install_release, "REPO_ROOT", Path(directory)),
+                mock.patch.object(
+                    install_release, "probe_live", return_value=dict(LIVE_IDENTITY)
+                ) as probe,
+                mock.patch.object(
+                    install_release, "get_active_slot", return_value="b"
+                ),
+                mock.patch.object(
+                    install_release, "check_installed_ranges", return_value="installed"
+                ),
+            ):
+                install_release.verify_installed(
+                    {"release": "v-test"}, RANGE_ASSETS, Path(directory) / "l.bin"
+                )
+                self.assertIsNone(probe.call_args.kwargs["cached_identity"])
+                saved = install_release.load_edl_identity()
+        self.assertEqual(saved, {**IDENTITY, "primary_gpt_sha256": "2" * 64})
 
 
 if __name__ == "__main__":
