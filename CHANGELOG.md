@@ -1,9 +1,6 @@
 # Changelog
 
-All notable user-visible changes are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
-[semantic versioning](https://semver.org/). Known problems and planned work
-are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-android/issues).
+All notable user-visible changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use [semantic versioning](https://semver.org/). Known problems and planned work are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-android/issues).
 
 ## [Unreleased]
 
@@ -19,99 +16,57 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 
 ## [0.1.1] - 2026-12-14
 
-Tooling-only prerelease. The installer still installs the unchanged v0.1.0
-images; a phone already running v0.1.0 does not need to be reflashed. Run
-`tooling/scripts/install-release.sh --verify-installed` to check it.
+Tooling-only prerelease. The installer still installs the unchanged v0.1.0 images; a phone already running v0.1.0 does not need to be reflashed. Run `tooling/scripts/install-release.sh --verify-installed` to check it.
 
 ### Added
 
-- Continuous integration runs the tooling tests and shell syntax checks on
-  Linux for every pull request.
-- Issue forms for device reports, bugs and feature requests, plus a pull
-  request template.
+- Continuous integration runs the tooling tests and shell syntax checks on Linux for every pull request.
+- Issue forms for device reports, bugs and feature requests, plus a pull request template.
 - `CONTRIBUTING.md`, `SECURITY.md` and this changelog.
-- A release policy: tags are never moved or deleted, published releases are
-  immutable, and corrections ship as a new patch release.
-- `install-release.sh --verify-installed` compares every release range on the
-  phone with the release without writing anything.
-- Rerunning the guided installer after a completed install offers to verify
-  the phone, start a new session (archiving the old session file), or exit.
-- Host checks before any device step: Python 3.10 or newer, libusb (with
-  install hints), adb (warning only), USB permissions on Linux (pointing to
-  the udev rule), and free space on each disk computed from the release.
-- The guided installer asks where to put the full backup, defaults to
-  `~/T440W-backups` outside the repository, warns about cloud-synced folders,
-  and accepts `--backup-dir`.
+- A release policy: tags are never moved or deleted, published releases are immutable, and corrections ship as a new patch release.
+- `install-release.sh --verify-installed` compares every release range on the phone with the release without writing anything.
+- Rerunning the guided installer after a completed install offers to verify the phone, start a new session (archiving the old session file), or exit.
+- Host checks before any device step: Python 3.10 or newer, libusb (with install hints), adb (warning only), USB permissions on Linux (pointing to the udev rule), and free space on each disk computed from the release.
+- The guided installer asks where to put the full backup, defaults to `~/T440W-backups` outside the repository, warns about cloud-synced folders, and accepts `--backup-dir`.
 - CI also runs the tests on Python 3.10.
-- The guided installer starts with a summary of its steps, time estimates,
-  the phrases you will type and the features that are not release-tested,
-  and asks you to continue.
-- After the post-boot checks pass, the installer offers to install Magisk
-  Manager. ADB stays non-root and apps stay denied until you grant them.
-- A test that checks every EDL command the installer and shell scripts build
-  against the vendored client's usage, including the rule that reads use
-  `--skipresponse` and writes never do.
+- The guided installer starts with a summary of its steps, time estimates, the phrases you will type and the features that are not release-tested, and asks you to continue.
+- After the post-boot checks pass, the installer offers to install Magisk Manager. ADB stays non-root and apps stay denied until you grant them.
+- A test that checks every EDL command the installer and shell scripts build against the vendored client's usage, including the rule that reads use `--skipresponse` and writes never do.
 
 ### Changed
 
-- `main` is protected. Changes land through pull requests with passing CI and
-  are squash-merged.
-- The guided installer checks the phone identity, GPT, active slot and
-  installed state before downloading the release, so a wrong phone or slot A
-  fails within seconds. It re-checks the phone after the download.
-- A phone that already carries the release is reported as installed instead
-  of being backed up and flashed again.
+- `main` is protected. Changes land through pull requests with passing CI and are squash-merged.
+- The guided installer checks the phone identity, GPT, active slot and installed state before downloading the release, so a wrong phone or slot A fails within seconds. It re-checks the phone after the download.
+- A phone that already carries the release is reported as installed instead of being backed up and flashed again.
 - Verifying already-downloaded images shows progress.
 - The EDL prompt explains both ways to enter EDL mode.
-- A wrong phone model, storage layout, partition table or active slot now
-  produces a plain error that says what is wrong and that nothing was written.
-- The post-boot checks run unless you decline, and read the expected build
-  fingerprint, SDK, ABI and slot from
-  `tooling/releases/v0.1.0-postboot.json` instead of the script.
-- `setup.sh` points to the guided installer, `check-device.sh` points to the
-  install guide, and `backup.sh` sets up its Python environment when needed.
+- A wrong phone model, storage layout, partition table or active slot now produces a plain error that says what is wrong and that nothing was written.
+- The post-boot checks run unless you decline, and read the expected build fingerprint, SDK, ABI and slot from `tooling/releases/v0.1.0-postboot.json` instead of the script.
+- `setup.sh` points to the guided installer, `check-device.sh` points to the install guide, and `backup.sh` sets up its Python environment when needed.
 
 ### Fixed
 
-- The guided installer's active-slot read was rejected by the EDL client
-  before reaching the phone, and the dump, target-backup and flash steps
-  failed after reconnecting because the phone only reports its identity on
-  the first connection. The identity captured at the start of the session is
-  now reused. Thanks to @ML-Datascientist
-  ([#1](https://github.com/ambercaravalho/tcl-flip-4-android/pull/1)).
-- Installer session files, which include the phone's chip and eMMC serials,
-  are now ignored by Git.
-- Removed a stale, unused copy of the release manifest digest from the
-  installer.
-- The release source archive now includes `CHANGELOG.md`, `CONTRIBUTING.md`
-  and `SECURITY.md`, which its documentation test reads.
+- The guided installer's active-slot read was rejected by the EDL client before reaching the phone, and the dump, target-backup and flash steps failed after reconnecting because the phone only reports its identity on the first connection. The identity captured at the start of the session is now reused. Thanks to @ML-Datascientist ([#1](https://github.com/ambercaravalho/tcl-flip-4-android/pull/1)).
+- Installer session files, which include the phone's chip and eMMC serials, are now ignored by Git.
+- Removed a stale, unused copy of the release manifest digest from the installer.
+- The release source archive now includes `CHANGELOG.md`, `CONTRIBUTING.md` and `SECURITY.md`, which its documentation test reads.
 
 ### Removed
 
-- `flash-partition.sh`, which wrote by partition name without identity or GPT
-  checks. The flash-and-verify runbook now describes raw single-range
-  recovery.
-- The prototype `install-keypad-cursor.sh` and `rollback-keypad-cursor.sh`
-  scripts, which required root ADB. Releases build the keypad service into the
-  system image.
+- `flash-partition.sh`, which wrote by partition name without identity or GPT checks. The flash-and-verify runbook now describes raw single-range recovery.
+- The prototype `install-keypad-cursor.sh` and `rollback-keypad-cursor.sh` scripts, which required root ADB. Releases build the keypad service into the system image.
 
 ### Known issues
 
-- The installer changes in this release are covered by unit tests but have
-  not been run on hardware: checking the phone before the download, the
-  installed-release check and `--verify-installed`, and reusing the identity
-  captured at the start of an EDL session.
-- Phones active on slot A are not supported
-  ([#11](https://github.com/ambercaravalho/tcl-flip-4-android/issues/11)).
-- Telephony, cameras, Bluetooth, carrier behavior and broad app compatibility
-  are not release-tested.
+- The installer changes in this release are covered by unit tests but have not been run on hardware: checking the phone before the download, the installed-release check and `--verify-installed`, and reusing the identity captured at the start of an EDL session.
+- Phones active on slot A are not supported ([#11](https://github.com/ambercaravalho/tcl-flip-4-android/issues/11)).
+- Telephony, cameras, Bluetooth, carrier behavior and broad app compatibility are not release-tested.
 - AVB uses the public AOSP test keys.
 - The binary-patched GPL `msm_drm.ko` lacks matching corresponding source.
 
 ## [0.1.0] - 2026-11-01
 
-Initial alpha prerelease for the TCL Flip 4 5G / Go Flip 5G (T440W), installed
-on slot B with the guided installer.
+Initial alpha prerelease for the TCL Flip 4 5G / Go Flip 5G (T440W), installed on slot B with the guided installer.
 
 ### Added
 
@@ -119,25 +74,16 @@ on slot B with the guided installer.
 - Persistent 240x320 client-composed physical display.
 - Physical keypad navigation and a toggleable D-pad cursor.
 - microG and Aurora Store.
-- Enforcing SELinux, authenticated non-root ADB, and Magisk-managed per-app
-  root.
-- Guided installer with a device-bound full backup, identity, GPT and slot
-  checks, and read-back of every written range.
+- Enforcing SELinux, authenticated non-root ADB, and Magisk-managed per-app root.
+- Guided installer with a device-bound full backup, identity, GPT and slot checks, and read-back of every written range.
 
 ### Fixed
 
-- The v0.1.0 prerelease was republished in place on the day of release,
-  before the release policy existed. The replacement images keep the display
-  composition helper running for the life of the system (the first images
-  stopped it after one minute, and the panel later flickered) and ship keypad
-  revision 3, whose changed size prevents Android from reusing a stale package
-  manifest. See the
-  [release display regression finding](docs/findings/2026-11-01-11-release-display-regression.md).
+- The v0.1.0 prerelease was republished in place on the day of release, before the release policy existed. The replacement images keep the display composition helper running for the life of the system (the first images stopped it after one minute, and the panel later flickered) and ship keypad revision 3, whose changed size prevents Android from reusing a stale package manifest. See the [release display regression finding](docs/findings/2026-11-01-11-release-display-regression.md).
 
 ### Known issues
 
-- Telephony, cameras, Bluetooth, carrier behavior and broad app compatibility
-  are not release-tested.
+- Telephony, cameras, Bluetooth, carrier behavior and broad app compatibility are not release-tested.
 - AVB uses the public AOSP test keys.
 - The binary-patched GPL `msm_drm.ko` lacks matching corresponding source.
 
