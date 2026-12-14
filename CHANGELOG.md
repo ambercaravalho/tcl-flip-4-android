@@ -7,6 +7,12 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
+Tooling-only prerelease. The installer still installs the unchanged v0.1.0
+images; a phone already running v0.1.0 does not need to be reflashed. Run
+`tooling/scripts/install-release.sh --verify-installed` to check it.
+
 ### Added
 
 - Continuous integration runs the tooling tests and shell syntax checks on
@@ -16,7 +22,6 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 - `CONTRIBUTING.md`, `SECURITY.md` and this changelog.
 - A release policy: tags are never moved or deleted, published releases are
   immutable, and corrections ship as a new patch release.
-
 - `install-release.sh --verify-installed` compares every release range on the
   phone with the release without writing anything.
 - Rerunning the guided installer after a completed install offers to verify
@@ -68,6 +73,8 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
   are now ignored by Git.
 - Removed a stale, unused copy of the release manifest digest from the
   installer.
+- The release source archive now includes `CHANGELOG.md`, `CONTRIBUTING.md`
+  and `SECURITY.md`, which its documentation test reads.
 
 ### Removed
 
@@ -77,6 +84,19 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 - The prototype `install-keypad-cursor.sh` and `rollback-keypad-cursor.sh`
   scripts, which required root ADB. Releases build the keypad service into the
   system image.
+
+### Known issues
+
+- The installer changes in this release are covered by unit tests but have
+  not been run on hardware: checking the phone before the download, the
+  installed-release check and `--verify-installed`, and reusing the identity
+  captured at the start of an EDL session.
+- Phones active on slot A are not supported
+  ([#11](https://github.com/ambercaravalho/tcl-flip-4-android/issues/11)).
+- Telephony, cameras, Bluetooth, carrier behavior and broad app compatibility
+  are not release-tested.
+- AVB uses the public AOSP test keys.
+- The binary-patched GPL `msm_drm.ko` lacks matching corresponding source.
 
 ## [0.1.0] - 2026-11-01
 
@@ -111,5 +131,6 @@ on slot B with the guided installer.
 - AVB uses the public AOSP test keys.
 - The binary-patched GPL `msm_drm.ko` lacks matching corresponding source.
 
-[Unreleased]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ambercaravalho/tcl-flip-4-android/releases/tag/v0.1.0

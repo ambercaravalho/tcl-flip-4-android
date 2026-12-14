@@ -140,3 +140,6 @@ Later releases follow these rules instead:
 - Move the `[Unreleased]` entries in [CHANGELOG.md](../../CHANGELOG.md) to the
   new version, with its date, before tagging. Release notes list known issues.
 - Release changes land on `main` through a pull request like any other change.
+- A tooling-only release keeps the image manifest and attaches no images. Its
+  notes, tracked as `tooling/releases/<version>-notes.md`, name the image
+  release it installs.
