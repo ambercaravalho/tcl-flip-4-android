@@ -32,12 +32,15 @@ echo ">> Upgrading pip"
 echo ">> Installing runtime dependencies (requirements.txt)"
 .venv/bin/python -m pip install -r requirements.txt
 
-# Older requirements.txt files listed the unrelated PyPI package "usb"
-# (a browser-history tool); pyusb provides the usb module.
-if .venv/bin/python -m pip show --quiet usb >/dev/null 2>&1; then
-  echo ">> Removing the unrelated 'usb' package left by an older requirements.txt"
-  .venv/bin/python -m pip uninstall --yes --quiet usb
-fi
+# Packages older requirements.txt files installed: "usb" is an unrelated
+# browser-history tool (pyusb provides the usb module), and "docopt" 0.6.2 is
+# replaced by docopt-ng, which provides the same module.
+for stale in usb docopt; do
+  if .venv/bin/python -m pip show --quiet "$stale" >/dev/null 2>&1; then
+    echo ">> Removing '$stale', left by an older requirements.txt"
+    .venv/bin/python -m pip uninstall --yes --quiet "$stale"
+  fi
+done
 
 echo ">> Verifying the vendored edl tool loads"
 PYTHONPATH="$DIR/tooling/vendor" .venv/bin/python -m edlclient.edl --help >/dev/null
