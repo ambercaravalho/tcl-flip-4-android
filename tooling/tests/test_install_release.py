@@ -463,6 +463,10 @@ IDENTITY_LOG = (
 )
 # A reconnect to an already-running programmer prints no identity block.
 STALE_LOG = "main - Mode detected: firehose\nParsing Lun 0:\n"
+OPTIONAL_NOTICES = (
+    "Capstone library is missing (optional).\n"
+    "Keystone library is missing (optional).\n"
+)
 
 
 class IdentityReuseTests(unittest.TestCase):
@@ -530,6 +534,23 @@ class IdentityReuseTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             self._probe(IDENTITY_LOG, known_identity=changed)
         self.assertIn("changed during the install", str(raised.exception))
+
+    def test_missing_optional_package_notices_are_ignored(self) -> None:
+        identity = self._probe(
+            OPTIONAL_NOTICES + IDENTITY_LOG, known_identity=None
+        )
+        for field in install_lib.IDENTITY_FIELDS:
+            self.assertEqual(identity[field], IDENTITY[field])
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch.object(
+                install_release,
+                "run_edl",
+                return_value=OPTIONAL_NOTICES + "Current active slot: b\n",
+            ):
+                slot = install_release.get_active_slot(
+                    Path(directory) / "loader.bin", Path(directory) / "slot.log"
+                )
+        self.assertEqual(slot, "b")
 
     def test_fresh_log_still_parses_with_captured_identity(self) -> None:
         identity = self._probe(IDENTITY_LOG, known_identity=IDENTITY)
