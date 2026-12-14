@@ -43,6 +43,12 @@ movement, center click and conditional page up/down. The [revision 3 fix](../fin
 changed the APK's size as well as its version: PackageManager had reused a
 stale manifest at the same path, size and normalized timestamp.
 
+The service is built into `system_b` at release build time (see
+[build and release](../runbooks/build-and-release.md)); a release install has
+no separate keypad step. The prototype install and rollback scripts needed root
+adbd and are only in the
+[pinned archive](https://github.com/ambercaravalho/tcl-flip-4-android/tree/509a9a584f4197740c0c86a067a3b94ac2af1458/tooling/scripts).
+
 Before framework startup, ODM sets `persist.sys.phh.mainkeys` and
 `qemu.hw.mainkeys` to `1` to omit the navigation bar. The latter property was
 absent after startup even though the inset was gone. Check the inset and the
