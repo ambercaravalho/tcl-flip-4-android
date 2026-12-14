@@ -12,7 +12,7 @@ pyserial==3.5
 
 # --- edl core deps ---
 colorama==0.4.6
-docopt==0.6.2
+docopt-ng==0.9.0
 
 # --- optional: only needed for asm/patch tooling; silences the
 #     "Capstone/Keystone library is missing" startup warnings ---
