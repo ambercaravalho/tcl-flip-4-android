@@ -29,6 +29,13 @@ SECTOR_SIZE = 512
 GPT_SIGNATURE = b"EFI PART"
 READ_GPT_SECTORS = 34
 RELEASE_REPOSITORY = "ambercaravalho/tcl-flip-4-android"
+QUICK_CHECK_MAX_SIZE = 16 * 1024 * 1024
+
+
+def format_size(size: int) -> str:
+    if size >= 1024 ** 3:
+        return f"{size / (1024 ** 3):.2f} GiB"
+    return f"{size / (1024 ** 2):.1f} MiB"
 
 
 def sha256_file(path: Path, *, progress_label: str | None = None) -> str:
@@ -37,10 +44,7 @@ def sha256_file(path: Path, *, progress_label: str | None = None) -> str:
     next_report = 1024 * 1024 * 1024
     total = path.stat().st_size
     if progress_label is not None:
-        print(
-            f">> Hashing {progress_label}: {total / (1024 ** 3):.2f} GiB",
-            flush=True,
-        )
+        print(f">> Hashing {progress_label}: {format_size(total)}", flush=True)
     with path.open("rb") as source:
         while chunk := source.read(8 * 1024 * 1024):
             digest.update(chunk)
@@ -275,7 +279,8 @@ def ensure_release_assets(
         valid = (
             path.is_file()
             and path.stat().st_size == asset["size"]
-            and sha256_file(path) == asset["sha256"]
+            and sha256_file(path, progress_label=f"cached {asset['name']}")
+            == asset["sha256"]
         )
         if not valid:
             quoted = urllib.parse.quote(asset["name"])
@@ -284,7 +289,7 @@ def ensure_release_assets(
                 f"{release}/{quoted}"
             )
             download_asset(url, path, asset["size"])
-            digest = sha256_file(path)
+            digest = sha256_file(path, progress_label=asset["name"])
             if digest != asset["sha256"]:
                 raise SystemExit(
                     f"error: downloaded {asset['name']} SHA-256 is {digest}, "
@@ -588,6 +593,7 @@ def print_plan(manifest: dict[str, Any], assets: list[dict[str, Any]]) -> None:
         )
     print()
     print("Run with --probe-edl for a read-only live identity/GPT check.")
+    print("Run with --verify-installed to compare the phone with the release.")
 
 
 def target_backup_name(asset: dict[str, Any]) -> str:
@@ -812,6 +818,128 @@ def get_active_slot(loader: Path, log_path: Path) -> str:
     if len(unique) != 1:
         raise SystemExit(f"error: contradictory active-slot output in {log_path}")
     return unique.pop()
+
+
+def check_installed_ranges(
+    manifest: dict[str, Any],
+    assets: list[dict[str, Any]],
+    loader: Path,
+    identity: dict[str, Any],
+    slot: str,
+    *,
+    quick: bool,
+) -> str:
+    """Read release ranges back and classify them as installed, absent or partial."""
+    release = manifest["release"]
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    work_dir = REPO_ROOT / "artifacts/verification" / release / stamp
+    work_dir.mkdir(parents=True, exist_ok=False)
+    checked = [
+        asset
+        for asset in assets
+        if not quick or asset["size"] <= QUICK_CHECK_MAX_SIZE
+    ]
+    results = []
+    for asset in checked:
+        target = asset["target"]
+        readback = work_dir / f"{target}-installed.img"
+        print(f">> Reading {target} ({format_size(asset['size'])})", flush=True)
+        run_edl(
+            [
+                "rs",
+                str(asset["raw_lba"]),
+                str(asset["sectors"]),
+                str(readback),
+                "--skipresponse",
+            ],
+            loader,
+            work_dir / "logs" / f"read-{target}.log",
+        )
+        try:
+            if not readback.is_file() or readback.stat().st_size != asset["size"]:
+                raise SystemExit(
+                    f"error: read of {target} returned an unexpected size; "
+                    "nothing was written"
+                )
+            actual = sha256_file(readback)
+        finally:
+            readback.unlink(missing_ok=True)
+        matches = actual == asset["sha256"]
+        print(f"{'MATCH' if matches else 'DIFFERS'}  {target}")
+        results.append(
+            {
+                "target": target,
+                "raw_lba": asset["raw_lba"],
+                "sectors": asset["sectors"],
+                "expected_sha256": asset["sha256"],
+                "actual_sha256": actual,
+                "matches": matches,
+            }
+        )
+
+    matched = sum(1 for result in results if result["matches"])
+    if matched == len(results):
+        state = "installed"
+    elif matched == 0:
+        state = "absent"
+    else:
+        state = "partial"
+    install.write_json(
+        work_dir / "report.json",
+        {
+            "schema": 1,
+            "release": release,
+            "created_utc": datetime.now(timezone.utc).isoformat(),
+            "mode": "quick" if quick else "full",
+            "active_slot": slot,
+            "gpt_geometry_sha256": identity["gpt_geometry_sha256"],
+            "state": state,
+            "ranges": results,
+        },
+    )
+    if state == "installed" and not quick:
+        print(
+            f"OK  all {len(results)} {release} ranges on slot B match the "
+            "release. Nothing was written."
+        )
+    elif state == "installed":
+        print(f"OK  the {len(results)} small {release} ranges match the release")
+    elif state == "absent":
+        print(f"{release} is not installed on slot B; no checked range matches")
+    else:
+        print(
+            f"WARNING  {matched} of {len(results)} checked ranges match "
+            f"{release}. The phone may carry an interrupted or modified install."
+        )
+    print(f"Report: {work_dir / 'report.json'}")
+    return state
+
+
+def verify_installed(
+    manifest: dict[str, Any],
+    assets: list[dict[str, Any]],
+    loader: Path,
+    *,
+    known_identity: dict[str, Any] | None = None,
+    quick: bool = False,
+) -> tuple[str, dict[str, Any]]:
+    """Check identity, GPT and slot, then compare release ranges read-only."""
+    release = manifest["release"]
+    log_dir = REPO_ROOT / "evidence/logs" / f"verify-{release}"
+    identity = probe_live(
+        manifest, assets, loader, log_dir, known_identity=known_identity
+    )
+    slot = get_active_slot(loader, log_dir / "get-active-slot.log")
+    if slot != "b":
+        raise SystemExit(
+            f"error: the active slot is {slot.upper()}; {release} installs only "
+            "to slot B. No release range was read or written."
+        )
+    print("OK  active slot is B")
+    state = check_installed_ranges(
+        manifest, assets, loader, identity, slot, quick=quick
+    )
+    return state, identity
 
 
 def flash(
@@ -1137,19 +1265,62 @@ def repo_artifact_path(value: Any, label: str) -> Path:
     return path
 
 
-def wait_for_edl() -> None:
+def edl_present() -> bool:
     checker = REPO_ROOT / "tooling/scripts/check-device.sh"
+    # SECURITY-REVIEW: fixed repository script with no arguments.
+    status = subprocess.run([str(checker)], cwd=REPO_ROOT, check=False)
+    return status.returncode == 0
+
+
+def wait_for_edl(
+    prompt: str = "Put the T440W in EDL mode, then press Enter.",
+) -> None:
     while True:
         print()
-        print("Put the T440W in EDL mode, then press Enter.")
+        print(prompt)
         input()
-        status = subprocess.run([str(checker)], cwd=REPO_ROOT, check=False)
-        if status.returncode == 0:
+        if edl_present():
             return
         answer = input("EDL was not detected. Retry? [Y/n] ").strip().lower()
         if answer in ("", "y", "yes"):
             continue
         raise SystemExit("aborted: no EDL device detected")
+
+
+def archive_guided_session(release: str) -> Path:
+    session_path = guided_session_path(release)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    archive = session_path.parent / "archive" / stamp
+    archive.mkdir(parents=True, exist_ok=False)
+    for name in ("session.json", "identity.json"):
+        path = session_path.with_name(name)
+        if path.is_file():
+            path.replace(archive / name)
+    return archive
+
+
+def choose_completed_session_action(
+    release: str, assets: list[dict[str, Any]]
+) -> str:
+    total = sum(asset["size"] for asset in assets)
+    print()
+    print(f"This computer already completed a {release} install.")
+    print(f"  v  verify the installed release (read-only; reads {format_size(total)})")
+    print("  n  start a new install session (archives the old session file;")
+    print("     backups stay where they are)")
+    print("  e  exit without touching the phone")
+    answer = input("Choose [v/n/E]: ").strip().lower()
+    return {"v": "verify", "n": "new"}.get(answer, "exit")
+
+
+def require_slot_b(loader: Path, log_path: Path, release: str) -> None:
+    slot = get_active_slot(loader, log_path)
+    if slot != "b":
+        raise SystemExit(
+            f"error: the active slot is {slot.upper()}; {release} installs only "
+            "to slot B. Nothing was downloaded or written."
+        )
+    print("OK  active slot is B")
 
 
 def guided_install(
@@ -1162,10 +1333,28 @@ def guided_install(
     print(f"T440W Android installer ({release}, latest supported release)")
     print("This supports only the exact T440W hardware and slot-B layout.")
 
-    _, asset_paths = ensure_release_assets(manifest, assets)
-    session["assets_verified"] = True
-    save_guided_session(session)
+    if session.get("flash_complete") is True:
+        action = choose_completed_session_action(release, assets)
+        if action == "exit":
+            print("No changes were made.")
+            return
+        if action == "verify":
+            wait_for_edl()
+            state, _ = verify_installed(manifest, assets, loader)
+            if state != "installed":
+                raise SystemExit(
+                    f"error: the phone does not carry the complete {release}. "
+                    "Do not reboot into a modified install; see "
+                    "docs/runbooks/backup-and-restore.md."
+                )
+            return
+        archive = archive_guided_session(release)
+        print(f"OK  archived the previous session to {archive}")
+        print("    Its full and target backups were not moved or deleted.")
+        session = {"schema": 1, "release": release}
 
+    # Identity, GPT and slot checks take seconds, so run them before the
+    # multi-gigabyte download.
     wait_for_edl()
     probe_dir = REPO_ROOT / "evidence/logs" / f"install-{release}-probe"
     identity = probe_live(manifest, assets, loader, probe_dir)
@@ -1177,12 +1366,50 @@ def guided_install(
         identity_path,
         {field: identity[field] for field in install.IDENTITY_FIELDS},
     )
-    slot = get_active_slot(loader, probe_dir / "get-active-slot.log")
-    if slot != "b":
-        raise SystemExit(
-            f"error: {release} requires active slot B; no write was performed"
+    require_slot_b(loader, probe_dir / "get-active-slot.log", release)
+
+    if "target_backup" not in session:
+        state = check_installed_ranges(
+            manifest, assets, loader, identity, "b", quick=True
         )
-    print("OK  active slot is B")
+        if state == "installed":
+            print(
+                f"{release} already appears to be installed on this phone. "
+                "Nothing needs to be downloaded, backed up or written."
+            )
+            total = sum(asset["size"] for asset in assets)
+            answer = input(
+                "Read every release range to confirm (read-only, "
+                f"{format_size(total)})? [y/N] "
+            ).strip().lower()
+            if answer in ("y", "yes"):
+                verify_installed(
+                    manifest, assets, loader, known_identity=identity
+                )
+            return
+        if state == "partial":
+            raise SystemExit(
+                f"error: part of {release} is already on this phone, but this "
+                "computer has no target backups for that install. A new full "
+                "backup would capture a half-installed phone, so nothing was "
+                "downloaded or written. Keep the phone in EDL and see "
+                "docs/runbooks/backup-and-restore.md."
+            )
+
+    _, asset_paths = ensure_release_assets(manifest, assets)
+    session["assets_verified"] = True
+    save_guided_session(session)
+
+    if not edl_present():
+        wait_for_edl(
+            "The phone is no longer in EDL mode. Put it back in EDL mode, "
+            "then press Enter."
+        )
+    recheck_dir = probe_dir / "after-download"
+    identity = probe_live(
+        manifest, assets, loader, recheck_dir, known_identity=identity
+    )
+    require_slot_b(loader, recheck_dir / "get-active-slot.log", release)
 
     if "full_backup" in session:
         full_backup = repo_artifact_path(session["full_backup"], "full backup")
@@ -1282,6 +1509,12 @@ def parse_args() -> argparse.Namespace:
         help="read and verify live EDL identity/GPT; perform no writes",
     )
     actions.add_argument(
+        "--verify-installed",
+        action="store_true",
+        help="compare every release range on the phone with the release; "
+        "perform no writes",
+    )
+    actions.add_argument(
         "--backup-targets",
         action="store_true",
         help="read all target ranges into a fresh rollback directory",
@@ -1309,8 +1542,16 @@ def main() -> int:
             raise SystemExit("error: --guided does not accept release_dir")
         guided_install(manifest, assets, loader)
         return 0
+    if args.verify_installed:
+        if args.release_dir is not None:
+            raise SystemExit("error: --verify-installed does not accept release_dir")
+        state, _ = verify_installed(manifest, assets, loader)
+        return 0 if state == "installed" else 1
     if args.release_dir is None:
-        raise SystemExit("error: release_dir is required unless using --guided")
+        raise SystemExit(
+            "error: release_dir is required unless using --guided or "
+            "--verify-installed"
+        )
     asset_paths = verify_assets(args.release_dir.resolve(), assets)
 
     if args.probe_edl:

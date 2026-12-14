@@ -555,5 +555,250 @@ class IdentityReuseTests(unittest.TestCase):
                 install_lib.load_identity_file(path)
 
 
+RANGE_DATA = {"first": b"a", "second": b"b", "big": b"cccc"}
+RANGE_ASSETS = [
+    {
+        "name": f"{target}.img",
+        "target": target,
+        "raw_lba": lba,
+        "sectors": 1,
+        "size": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+    for lba, (target, data) in zip((10, 20, 30), RANGE_DATA.items())
+]
+LIVE_IDENTITY = {**IDENTITY, "gpt_geometry_sha256": "1" * 64}
+
+
+class StopFlow(Exception):
+    pass
+
+
+class VerifyInstalledTests(unittest.TestCase):
+    def _verify(
+        self, live: dict[str, bytes], *, quick: bool = False, slot: str = "b"
+    ) -> tuple[str, list[list[str]], Path]:
+        commands: list[list[str]] = []
+        by_lba = {
+            str(asset["raw_lba"]): live[asset["target"]] for asset in RANGE_ASSETS
+        }
+
+        def fake_edl(
+            args: list[str], loader: Path, log_path: Path, *, capture: bool = False
+        ) -> str:
+            del loader, log_path, capture
+            commands.append(args)
+            if args[0] == "rs":
+                Path(args[3]).write_bytes(by_lba[args[1]])
+            return ""
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        with (
+            mock.patch.object(install_release, "REPO_ROOT", root),
+            mock.patch.object(install_release, "QUICK_CHECK_MAX_SIZE", 2),
+            mock.patch.object(
+                install_release, "probe_live", return_value=dict(LIVE_IDENTITY)
+            ),
+            mock.patch.object(install_release, "get_active_slot", return_value=slot),
+            mock.patch.object(install_release, "run_edl", side_effect=fake_edl),
+        ):
+            state, _ = install_release.verify_installed(
+                {"release": "v-test"},
+                RANGE_ASSETS,
+                root / "loader.bin",
+                quick=quick,
+            )
+        return state, commands, root / "artifacts/verification/v-test"
+
+    def test_full_verify_is_read_only_and_keeps_no_readbacks(self) -> None:
+        state, commands, verification = self._verify(RANGE_DATA)
+        self.assertEqual(state, "installed")
+        self.assertEqual([command[1] for command in commands], ["10", "20", "30"])
+        self.assertTrue(all(command[0] == "rs" for command in commands))
+        self.assertTrue(all("--skipresponse" in command for command in commands))
+        self.assertEqual(list(verification.rglob("*.img")), [])
+        (report_path,) = verification.glob("*/report.json")
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["mode"], "full")
+        self.assertEqual(report["state"], "installed")
+        self.assertNotIn("chip_serial", json.dumps(report))
+
+    def test_quick_check_reads_only_small_ranges(self) -> None:
+        state, commands, _ = self._verify(RANGE_DATA, quick=True)
+        self.assertEqual(state, "installed")
+        self.assertEqual([command[1] for command in commands], ["10", "20"])
+
+    def test_classifies_absent_and_partial_installs(self) -> None:
+        stock = {"first": b"x", "second": b"y", "big": b"zzzz"}
+        self.assertEqual(self._verify(stock)[0], "absent")
+        self.assertEqual(self._verify({**stock, "first": b"a"})[0], "partial")
+
+    def test_slot_a_reads_no_release_range(self) -> None:
+        with self.assertRaises(SystemExit) as raised:
+            self._verify(RANGE_DATA, slot="a")
+        self.assertIn("slot B", str(raised.exception))
+
+
+class GuidedOrderingTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.calls: list[str] = []
+        self.answers: list[str] = []
+        self.quick_state = "absent"
+        self.slot = "b"
+        self.probe = mock.Mock(side_effect=self._probe)
+        self.assets = mock.Mock(side_effect=self._assets)
+        self.verify = mock.Mock(return_value=("installed", dict(LIVE_IDENTITY)))
+
+        def record(name: str, value: object = None):
+            def side_effect(*args: object, **kwargs: object) -> object:
+                del args, kwargs
+                self.calls.append(name)
+                return value() if callable(value) else value
+
+            return side_effect
+
+        for patcher in (
+            mock.patch.object(install_release, "REPO_ROOT", self.root),
+            mock.patch.object(
+                install_release, "wait_for_edl", side_effect=record("wait")
+            ),
+            mock.patch.object(install_release, "edl_present", return_value=True),
+            mock.patch.object(install_release, "probe_live", self.probe),
+            mock.patch.object(
+                install_release,
+                "get_active_slot",
+                side_effect=record("slot", lambda: self.slot),
+            ),
+            mock.patch.object(
+                install_release,
+                "check_installed_ranges",
+                side_effect=record("quick", lambda: self.quick_state),
+            ),
+            mock.patch.object(install_release, "ensure_release_assets", self.assets),
+            mock.patch.object(install_release, "verify_installed", self.verify),
+            mock.patch("builtins.input", side_effect=lambda *_: self.answers.pop(0)),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _probe(self, *args: object, **kwargs: object) -> dict[str, object]:
+        del args, kwargs
+        self.calls.append("probe")
+        return dict(LIVE_IDENTITY)
+
+    def _assets(self, *args: object) -> object:
+        del args
+        self.calls.append("assets")
+        raise StopFlow
+
+    def _run(self) -> None:
+        install_release.guided_install(
+            {"release": "v-test"}, RANGE_ASSETS, self.root / "loader.bin"
+        )
+
+    def test_device_checks_run_before_download(self) -> None:
+        with self.assertRaises(StopFlow):
+            self._run()
+        self.assertEqual(self.calls, ["wait", "probe", "slot", "quick", "assets"])
+
+    def test_slot_a_fails_before_download(self) -> None:
+        self.slot = "a"
+        with self.assertRaises(SystemExit) as raised:
+            self._run()
+        self.assertIn("slot B", str(raised.exception))
+        self.assertNotIn("assets", self.calls)
+        self.assertNotIn("quick", self.calls)
+
+    def test_wrong_phone_fails_before_download(self) -> None:
+        self.probe.side_effect = SystemExit("error: unexpected HWID")
+        with self.assertRaises(SystemExit):
+            self._run()
+        self.assertNotIn("assets", self.calls)
+
+    def test_installed_phone_skips_download_and_backup(self) -> None:
+        self.quick_state = "installed"
+        self.answers = [""]
+        self._run()
+        self.assertNotIn("assets", self.calls)
+        self.verify.assert_not_called()
+
+    def test_installed_phone_can_run_full_verification(self) -> None:
+        self.quick_state = "installed"
+        self.answers = ["y"]
+        self._run()
+        self.verify.assert_called_once()
+        self.assertEqual(
+            self.verify.call_args.kwargs["known_identity"], LIVE_IDENTITY
+        )
+
+    def test_partial_install_without_target_backups_stops(self) -> None:
+        self.quick_state = "partial"
+        with self.assertRaises(SystemExit) as raised:
+            self._run()
+        self.assertIn("half-installed", str(raised.exception))
+        self.assertNotIn("assets", self.calls)
+
+    def test_resumable_session_skips_installed_check(self) -> None:
+        install_release.save_guided_session(
+            {
+                "schema": 1,
+                "release": "v-test",
+                "target_backup": "artifacts/backups/pre-v-test/x",
+            }
+        )
+        with self.assertRaises(StopFlow):
+            self._run()
+        self.assertEqual(self.calls, ["wait", "probe", "slot", "assets"])
+
+    def test_reprobe_after_download_uses_captured_identity(self) -> None:
+        self.assets.side_effect = lambda *args: (self.root, {})
+        self.probe.side_effect = [dict(LIVE_IDENTITY), StopFlow()]
+        with self.assertRaises(StopFlow):
+            self._run()
+        self.assertIsNone(self.probe.call_args_list[0].kwargs.get("known_identity"))
+        self.assertEqual(
+            self.probe.call_args_list[1].kwargs["known_identity"], LIVE_IDENTITY
+        )
+
+    def _complete_session(self) -> Path:
+        install_release.save_guided_session(
+            {"schema": 1, "release": "v-test", "flash_complete": True}
+        )
+        session_path = install_release.guided_session_path("v-test")
+        install_lib.write_json(session_path.with_name("identity.json"), IDENTITY)
+        return session_path
+
+    def test_completed_session_exit_touches_nothing(self) -> None:
+        session_path = self._complete_session()
+        self.answers = [""]
+        self._run()
+        self.assertEqual(self.calls, [])
+        self.assertTrue(session_path.is_file())
+
+    def test_completed_session_verify_is_read_only(self) -> None:
+        self._complete_session()
+        self.answers = ["v"]
+        self._run()
+        self.verify.assert_called_once()
+        self.assertEqual(self.calls, ["wait"])
+
+    def test_completed_session_new_archives_old_session(self) -> None:
+        session_path = self._complete_session()
+        self.answers = ["n"]
+        with self.assertRaises(StopFlow):
+            self._run()
+        (archive,) = (session_path.parent / "archive").iterdir()
+        archived = json.loads((archive / "session.json").read_text(encoding="utf-8"))
+        self.assertTrue(archived["flash_complete"])
+        self.assertTrue((archive / "identity.json").is_file())
+        self.assertFalse(session_path.exists())
+        self.assertEqual(self.calls, ["wait", "probe", "slot", "quick", "assets"])
+
+
 if __name__ == "__main__":
     unittest.main()

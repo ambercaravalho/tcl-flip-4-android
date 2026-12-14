@@ -17,6 +17,10 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 - A release policy: tags are never moved or deleted, published releases are
   immutable, and corrections ship as a new patch release.
 
+- `install-release.sh --verify-installed` compares every release range on the
+  phone with the release without writing anything.
+- Rerunning the guided installer after a completed install offers to verify
+  the phone, start a new session (archiving the old session file), or exit.
 - A test that checks every EDL command the installer and shell scripts build
   against the vendored client's usage, including the rule that reads use
   `--skipresponse` and writes never do.
@@ -25,6 +29,12 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 
 - `main` is protected. Changes land through pull requests with passing CI and
   are squash-merged.
+- The guided installer checks the phone identity, GPT, active slot and
+  installed state before downloading the release, so a wrong phone or slot A
+  fails within seconds. It re-checks the phone after the download.
+- A phone that already carries the release is reported as installed instead
+  of being backed up and flashed again.
+- Verifying already-downloaded images shows progress.
 
 ### Fixed
 

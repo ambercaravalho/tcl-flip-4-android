@@ -24,16 +24,39 @@ tooling/scripts/install-release.sh
 
 The installer:
 
-1. sets up its local tools and downloads the latest supported release;
-2. verifies every image, the phone identity, GPT, and active slot;
-3. creates a full device-bound backup and asks you to protect it;
-4. backs up every target range;
-5. asks for typed confirmation, flashes in safe order, and reads every range
+1. sets up its local tools and asks you to put the phone in EDL mode;
+2. checks the phone identity, GPT, and active slot, and whether the release is
+   already installed, before downloading anything;
+3. downloads the latest supported release and verifies every image;
+4. creates a full device-bound backup and asks you to protect it;
+5. backs up every target range;
+6. asks for typed confirmation, flashes in safe order, and reads every range
    back before allowing reboot; and
-6. can run the post-boot security checks.
+7. can run the post-boot security checks.
 
 Rerun the same command after an interruption. It revalidates saved state and
 the connected phone before resuming.
+
+## Run it again or check an install
+
+The installer keeps its progress in `artifacts/install/<release>/session.json`.
+After a completed install, rerunning it offers three choices: verify the
+installed release, start a new session, or exit. A new session moves the old
+session file to `artifacts/install/<release>/archive/`. Your backups stay
+where they are, and their paths remain in the archived session file.
+
+If a phone without a saved session already carries the release, the installer
+says so and stops before downloading or backing anything up.
+
+To compare the phone with the release without writing anything, put it in EDL
+mode and run:
+
+```bash
+tooling/scripts/install-release.sh --verify-installed
+```
+
+It reads every release range (about 2.2 GiB) and writes a report under
+`artifacts/verification/`.
 
 ## Enter EDL when prompted
 
