@@ -94,3 +94,7 @@ The guided installer (`tooling/scripts/install-release.sh`, no arguments) ran in
 ## Safe next step
 
 Observation-only hardware validation of the confirmed release ([#26](https://github.com/ambercaravalho/tcl-flip-4-android/issues/26), v0.2.0), starting from this verified state, with no new images.
+
+## Addendum 2026-12-14: package-manager inference in step 10
+
+The inference in step 10 is incomplete. The [release display regression finding](2026-11-01-11-release-display-regression.md#actions-and-observations) (steps 41 to 42) attributes the earlier stale record to revisions 1 and 2 having the same path, byte length and normalized timestamp, and revision 3 has a different byte length. Unchanged timestamps alone therefore do not explain why the package manager still lists the `/system` copy as revision 1 after the published system image put revision 3 there. **Hypothesis (unverified):** while a higher-version `/data/app` update is installed, the package manager keeps its old record of the superseded system package and does not refresh it from the new system APK. Removing the `/data` update would test this, but it changes device state and is out of scope for this session; it belongs to the observation work in [#26](https://github.com/ambercaravalho/tcl-flip-4-android/issues/26). The observation in step 10 and the APK hash are unchanged.
