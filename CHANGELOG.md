@@ -4,6 +4,10 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `tooling/scripts/setup.sh` detects a repository in a cloud-synced folder, where Python runs very slowly from the virtualenv. It recommends a local clone and offers to create the virtualenv under `~/.local/share/t440w-android/` with `.venv` linked to it. `T440W_EXTERNAL_VENV=yes|no` answers without a prompt.
+
 ### Changed
 
 - `requirements.txt` lists only the packages the tooling imports. `lxml`, `pylzma`, `pycryptodome`, `requests`, `passlib` and `Exscript` were never used and are gone. `pylzma` had to be compiled from source on every platform. To drop the unused packages from an existing setup, delete `.venv` and run `tooling/scripts/setup.sh` again.
