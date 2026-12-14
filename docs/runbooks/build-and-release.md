@@ -80,4 +80,5 @@ v0.1.0 was corrected by moving its tag and replacing its assets in place. Later 
 - Published releases are immutable; GitHub's immutable releases setting is on.
 - Move the `[Unreleased]` entries in [CHANGELOG.md](../../CHANGELOG.md) to the new version, with its date, before tagging. Release notes list known issues.
 - Release changes land on `main` through a pull request like any other change.
+- Publishing a release runs CodeQL on the tagged commit. Check its result in the Actions tab, and file an issue for any new alert; fixes ship in the next patch release.
 - A tooling-only release keeps the image manifest and attaches no images. Its notes, tracked as `tooling/releases/<version>-notes.md`, name the image release it installs.
