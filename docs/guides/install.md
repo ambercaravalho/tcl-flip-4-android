@@ -7,7 +7,7 @@ EDL writes can permanently brick a phone. Stop if the installer reports a differ
 ## Requirements
 
 - a T440W already active on slot B
-- macOS or Linux with Python 3.10 or newer, libusb, and ADB
+- macOS or Linux with Python 3.11 or newer, libusb, and ADB. Ubuntu 22.04 ships Python 3.10; install a newer one, for example with `uv python install 3.12`, and pass it to setup: `tooling/scripts/setup.sh python3.12`.
 - about 40 GiB free if everything is on one disk; the installer checks each disk before downloading or backing anything up
 - a direct, data-capable USB connection
 - a second protected location, such as an external drive, for a copy of the backup

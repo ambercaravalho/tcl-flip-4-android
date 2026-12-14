@@ -17,8 +17,8 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! "$PYTHON_BIN" -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
-  echo "error: Python 3.10 or newer is required; $PYTHON_BIN is $("$PYTHON_BIN" --version 2>&1)." >&2
+if ! "$PYTHON_BIN" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+  echo "error: Python 3.11 or newer is required; $PYTHON_BIN is $("$PYTHON_BIN" --version 2>&1)." >&2
   echo "Install a newer Python, or pass its path: tooling/scripts/setup.sh python3.12" >&2
   exit 1
 fi

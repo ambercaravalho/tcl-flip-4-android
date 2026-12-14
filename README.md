@@ -14,7 +14,7 @@ On macOS or Linux, clone this repository and run:
 tooling/scripts/install-release.sh
 ```
 
-The guided installer downloads the latest supported release, verifies the phone and images, creates rollback backups, flashes slot B, and reads every written range back. You will need Python 3.10 or newer, libusb, ADB, about 40 GiB free (the installer checks), and a data-capable USB cable.
+The guided installer downloads the latest supported release, verifies the phone and images, creates rollback backups, flashes slot B, and reads every written range back. You will need Python 3.11 or newer, libusb, ADB, about 40 GiB free (the installer checks), and a data-capable USB cable.
 
 Read the short [installation guide](docs/guides/install.md) before starting.
 

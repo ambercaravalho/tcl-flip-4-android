@@ -8,7 +8,8 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 
 - `requirements.txt` lists only the packages the tooling imports. `lxml`, `pylzma`, `pycryptodome`, `requests`, `passlib` and `Exscript` were never used and are gone. `pylzma` had to be compiled from source on every platform; `keystone-engine` still builds from source on Apple Silicon. To drop the unused packages from an existing setup, delete `.venv` and run `tooling/scripts/setup.sh` again.
 - Removed the vendored EDL client's unused `Library/cryptutils.py` and its only dependency, `pycryptodomex`. Nothing imported it; its AES-ECB helpers raised five CodeQL alerts.
-- CI installs the requirements on Python 3.10 and the current Python, checks that the EDL client loads, and uses `actions/checkout` v7 and `actions/setup-python` v7. Dependabot now also proposes Python dependency updates.
+- Python 3.11 or newer is now required; 3.10 reached end of life in October 2026. On Ubuntu 22.04, which ships 3.10, install a newer Python (for example `uv python install 3.12`) and pass it to `tooling/scripts/setup.sh`.
+- CI installs the requirements on Python 3.11 and the current Python, checks that the EDL client loads, and uses `actions/checkout` v7 and `actions/setup-python` v7. Dependabot now also proposes Python dependency updates.
 
 ### Security
 

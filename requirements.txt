@@ -4,7 +4,7 @@
 # Install with: tooling/scripts/setup.sh   (or: pip install -r requirements.txt)
 #
 # List only packages that tooling/ imports. CI installs these pins on the
-# minimum (3.10) and current Python, and Dependabot proposes updates.
+# minimum (3.11) and current Python, and Dependabot proposes updates.
 
 # --- USB / serial transport (the actual device I/O) ---
 pyusb==1.3.1
