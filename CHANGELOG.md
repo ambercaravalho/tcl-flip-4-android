@@ -7,6 +7,8 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 ### Added
 
 - `tooling/scripts/setup.sh` detects a repository in a cloud-synced folder, where Python runs very slowly from the virtualenv. It recommends a local clone and offers to create the virtualenv under `~/.local/share/t440w-android/` with `.venv` linked to it. `T440W_EXTERNAL_VENV=yes|no` answers without a prompt.
+- New user guides: [status and supported hardware](docs/guides/status.md), with evidence for each working, untested and unsupported area and the exact phones the installer accepts; [troubleshooting and FAQ](docs/guides/troubleshooting.md); and a [glossary](docs/guides/glossary.md) of EDL, loader, LBA, GPT, AVB, slot and `super` terms.
+- The README summarizes which license covers which part of the repository and release images, and notes the project's origin in the retired `tcl-flip-4-root` repository. The installation guide explains why to install from a git clone rather than a source archive.
 
 ### Changed
 

@@ -51,5 +51,6 @@ Acknowledgements
    docs/runbooks/ work out of the box without a separate AOSP checkout.
 
 Everything else in this repository (scripts, docs, and prior research from
-https://github.com/ambercaravalho/tcl-flip-4-root) is provided under the
-repository's own LICENSE file unless noted otherwise.
+https://github.com/ambercaravalho/tcl-flip-4-root, this project's retired
+predecessor) is provided under the repository's own LICENSE file unless noted
+otherwise.
