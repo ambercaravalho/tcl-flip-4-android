@@ -34,6 +34,7 @@ SOURCE_PATHS = (
     "README.md",
     "SECURITY.md",
     "requirements.txt",
+    "requirements-optional.txt",
     "docs/README.md",
     "docs/PATCHES.md",
     "device/t440w",

@@ -1,0 +1,10 @@
+# Optional packages for the vendored edl tool. They are only used by its
+# asm/patch tooling; without them, edl prints "Capstone/Keystone library is
+# missing (optional)" and works normally.
+#
+# tooling/scripts/setup.sh installs these best-effort. keystone-engine has no
+# wheel for some platforms (for example Apple Silicon) and then needs CMake and
+# a C compiler to build.
+
+capstone==5.0.9
+keystone-engine==0.9.2

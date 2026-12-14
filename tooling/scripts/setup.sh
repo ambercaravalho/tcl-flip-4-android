@@ -32,6 +32,12 @@ echo ">> Upgrading pip"
 echo ">> Installing runtime dependencies (requirements.txt)"
 .venv/bin/python -m pip install -r requirements.txt
 
+echo ">> Installing optional packages (requirements-optional.txt)"
+if ! .venv/bin/python -m pip install --quiet -r requirements-optional.txt; then
+  echo "note: the optional capstone/keystone-engine packages did not install." >&2
+  echo "      The installer works without them; edl only prints a 'library is missing (optional)' notice." >&2
+fi
+
 # Packages older requirements.txt files installed: "usb" is an unrelated
 # browser-history tool (pyusb provides the usb module), and "docopt" 0.6.2 is
 # replaced by docopt-ng, which provides the same module.
