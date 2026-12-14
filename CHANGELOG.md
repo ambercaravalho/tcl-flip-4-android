@@ -7,6 +7,15 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 
 ## [Unreleased]
 
+### Changed
+
+- `requirements.txt` lists only the packages the tooling imports. `lxml`, `pylzma`, `pycryptodome`, `requests`, `passlib` and `Exscript` were never used and are gone. `pylzma` had to be compiled from source on every platform; `keystone-engine` still builds from source on Apple Silicon. To drop the unused packages from an existing setup, delete `.venv` and run `tooling/scripts/setup.sh` again.
+- CI installs the requirements on Python 3.10 and the current Python, checks that the EDL client loads, and uses `actions/checkout` v7 and `actions/setup-python` v7. Dependabot now also proposes Python dependency updates.
+
+### Security
+
+- Removed `usb` from `requirements.txt`. That PyPI package is an unrelated browser-history tool, not the USB library (`pyusb` provides the `usb` module). `tooling/scripts/setup.sh` uninstalls it from existing setups.
+
 ## [0.1.1] - 2026-12-14
 
 Tooling-only prerelease. The installer still installs the unchanged v0.1.0
