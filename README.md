@@ -30,13 +30,26 @@ Working:
 
 Telephony, cameras, Bluetooth, carrier behavior, and broad app compatibility are not yet release-tested. AVB uses public AOSP test keys.
 
+The full [status and supported hardware](docs/guides/status.md) page lists what works, what doesn't and what is untested, with the evidence for each, and the exact phones the installer accepts.
+
 ## More
 
 - [Use the ROM](docs/guides/using-the-rom.md)
+- [Troubleshooting and FAQ](docs/guides/troubleshooting.md) and [glossary](docs/guides/glossary.md)
 - [Recover from a failed install](docs/runbooks/backup-and-restore.md)
 - [Research and maintainer documentation](docs/README.md)
 - [Changelog](CHANGELOG.md)
 - [Report a device result, bug or idea](https://github.com/ambercaravalho/tcl-flip-4-android/issues/new/choose)
 - [Contributing](CONTRIBUTING.md) and [security model](SECURITY.md)
 
-License and notices: [LICENSE](LICENSE), [NOTICE](NOTICE).
+## License
+
+The scripts, tests and documentation in this repository are under the BSD 3-Clause [LICENSE](LICENSE). Bundled third-party code keeps its own license, listed in [NOTICE](NOTICE):
+
+- the vendored EDL client in `tooling/vendor/edlclient/` is GPLv3;
+- the vendored `avbtool` and AVB test keys in `tooling/tools/avb/` are under the AOSP MIT and Apache 2.0 terms;
+- the signed firehose loader `tooling/loader/flip-4-edl.bin` is proprietary to Qualcomm and TCL, is not covered by this repository's license, and is left out of release source archives.
+
+The release images combine AOSP, the phone's stock vendor partitions and third-party apps under their own licenses: Magisk and Aurora Store are GPL-3.0, and C9 and microG are Apache-2.0 (see [release components](docs/reference/release-components.md)). `vendor_dlkm_b` carries a binary-patched copy of TCL's GPL kernel module `msm_drm.ko`, for which no matching public source has been found; that open compliance gap is tracked in [#29](https://github.com/ambercaravalho/tcl-flip-4-android/issues/29).
+
+This project grew out of the earlier [`tcl-flip-4-root`](https://github.com/ambercaravalho/tcl-flip-4-root) repository, which is now retired. Its research is included here under this repository's license.
