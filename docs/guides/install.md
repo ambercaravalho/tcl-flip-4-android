@@ -21,6 +21,8 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 ADB is only needed for `adb reboot edl` and the post-boot checks; the installer warns if it is missing.
 
+Clone the repository into a local folder, not one synced by iCloud Drive, Dropbox, OneDrive, Google Drive, Proton Drive or similar. Python runs very slowly from a virtualenv inside a synced folder, and setup can appear to hang. If the clone is already in one, `tooling/scripts/setup.sh` warns and offers to create the virtualenv under `~/.local/share/t440w-android/` (or `$XDG_DATA_HOME/t440w-android/`), with `.venv` as a link to it. Set `T440W_EXTERNAL_VENV=yes` or `no` to answer without the prompt.
+
 ## Backup location
 
 The installer asks where to put the full backup (about 29 GiB) and suggests `~/T440W-backups`. It must be outside this repository, and the installer warns if the folder looks cloud-synced. Pass `--backup-dir /path/to/folder` to skip the question. Smaller target backups stay under `artifacts/backups/` in the repository.

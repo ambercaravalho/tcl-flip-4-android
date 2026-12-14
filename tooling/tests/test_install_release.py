@@ -808,8 +808,8 @@ class HostPreflightTests(unittest.TestCase):
 
     def test_cloud_synced_backup_dir_needs_confirmation(self) -> None:
         synced = self.outside / "Library/CloudStorage/Dropbox/backups"
-        self.assertTrue(install_release.looks_cloud_synced(synced))
-        self.assertFalse(install_release.looks_cloud_synced(self.outside / "b"))
+        self.assertTrue(install_lib.looks_cloud_synced(synced))
+        self.assertFalse(install_lib.looks_cloud_synced(self.outside / "b"))
         with mock.patch("builtins.input", return_value="n"):
             with self.assertRaises(SystemExit):
                 install_release.choose_backup_dir(synced)

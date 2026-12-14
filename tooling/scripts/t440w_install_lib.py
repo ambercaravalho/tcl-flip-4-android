@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -22,6 +24,39 @@ SECTOR_SIZE = 512
 GPT_SIGNATURE = b"EFI PART"
 POSTBOOT_EXPECTATIONS = REPO_ROOT / f"tooling/releases/{RELEASE}-postboot.json"
 POSTBOOT_FIELDS = ("slot_suffix", "sdk", "abi", "fingerprint", "magisk_manager_apk")
+CLOUD_SYNC_MARKERS = (
+    "cloudstorage",
+    "mobile documents",
+    "icloud",
+    "dropbox",
+    "onedrive",
+    "google drive",
+    "googledrive",
+    "protondrive",
+    "nextcloud",
+    "pcloud",
+    "box sync",
+)
+
+
+def looks_cloud_synced(path: Path) -> bool:
+    text = str(path).lower()
+    return any(marker in text for marker in CLOUD_SYNC_MARKERS)
+
+
+def external_venv_dir(
+    repo: Path, environ: Mapping[str, str] | None = None
+) -> Path:
+    """Per-clone virtualenv location outside the repository."""
+    env = os.environ if environ is None else environ
+    # SECURITY-REVIEW: XDG_DATA_HOME and HOME are user-controlled; only an
+    # absolute XDG_DATA_HOME is honored, and the result is a directory the
+    # user's own setup.sh creates.
+    data_home = env.get("XDG_DATA_HOME", "")
+    if not data_home or not Path(data_home).is_absolute():
+        data_home = str(Path(env.get("HOME") or Path.home()) / ".local/share")
+    digest = hashlib.sha256(str(repo.resolve()).encode()).hexdigest()[:12]
+    return Path(data_home) / "t440w-android" / f"venv-{digest}"
 
 
 def sha256_file(path: Path, *, progress_label: str | None = None) -> str:

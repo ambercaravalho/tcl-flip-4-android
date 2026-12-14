@@ -45,19 +45,6 @@ EDL_ENTRY_PROMPT = (
     "  - otherwise: power off, hold both volume keys, and connect USB\n"
     "Then press Enter."
 )
-CLOUD_SYNC_MARKERS = (
-    "cloudstorage",
-    "mobile documents",
-    "icloud",
-    "dropbox",
-    "onedrive",
-    "google drive",
-    "googledrive",
-    "protondrive",
-    "nextcloud",
-    "pcloud",
-    "box sync",
-)
 
 
 def format_size(size: int) -> str:
@@ -1430,11 +1417,6 @@ def check_host_tools() -> None:
     print("OK  host tools")
 
 
-def looks_cloud_synced(path: Path) -> bool:
-    text = str(path).lower()
-    return any(marker in text for marker in CLOUD_SYNC_MARKERS)
-
-
 def validate_backup_dir(raw: str) -> Path:
     # SECURITY-REVIEW: user-controlled path. It must be absolute and outside
     # the repository; the installer only creates a new image there (backup.sh
@@ -1476,7 +1458,7 @@ def choose_backup_dir(cli_value: Path | None) -> Path:
         print("The full backup (about 29 GiB) is the only way back to stock.")
         answer = input(f"Backup folder [{default}]: ").strip()
         backup_dir = validate_backup_dir(answer or str(default))
-    if looks_cloud_synced(backup_dir):
+    if install.looks_cloud_synced(backup_dir):
         print(
             f"WARNING  {backup_dir} looks like a cloud-synced folder. The "
             "backup holds your personal data and phone identifiers, and "
@@ -1623,7 +1605,7 @@ def guided_install(
     print(f"T440W Android installer ({release}, latest supported release)")
     print("This supports only the exact T440W hardware and slot-B layout.")
     check_host_tools()
-    if looks_cloud_synced(REPO_ROOT):
+    if install.looks_cloud_synced(REPO_ROOT):
         print(
             f"WARNING  this repository is in a cloud-synced folder ({REPO_ROOT}). "
             "Target backups, logs and the session's phone identifiers are "
