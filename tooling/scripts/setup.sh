@@ -32,6 +32,13 @@ echo ">> Upgrading pip"
 echo ">> Installing runtime dependencies (requirements.txt)"
 .venv/bin/python -m pip install -r requirements.txt
 
+# Older requirements.txt files listed the unrelated PyPI package "usb"
+# (a browser-history tool); pyusb provides the usb module.
+if .venv/bin/python -m pip show --quiet usb >/dev/null 2>&1; then
+  echo ">> Removing the unrelated 'usb' package left by an older requirements.txt"
+  .venv/bin/python -m pip uninstall --yes --quiet usb
+fi
+
 echo ">> Verifying the vendored edl tool loads"
 PYTHONPATH="$DIR/tooling/vendor" .venv/bin/python -m edlclient.edl --help >/dev/null
 
