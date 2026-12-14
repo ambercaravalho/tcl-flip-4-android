@@ -55,7 +55,12 @@ The installer:
 5. backs up every target range;
 6. asks for typed confirmation, flashes in safe order, and reads every range
    back before allowing reboot; and
-7. can run the post-boot security checks.
+7. after you boot the phone, runs the post-boot security checks unless you
+   decline, and offers to install Magisk Manager.
+
+Before starting, it lists these steps with time estimates, the phrases you
+will type (`BACKUP SAFE` and `FLASH T440W` followed by the release), and the
+features that are not release-tested yet, and asks you to continue.
 
 Rerun the same command after an interruption. It revalidates saved state and
 the connected phone before resuming.

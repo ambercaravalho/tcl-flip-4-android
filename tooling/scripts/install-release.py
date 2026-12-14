@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -34,6 +35,16 @@ QUICK_CHECK_MAX_SIZE = 16 * 1024 * 1024
 MIN_PYTHON = (3, 10)
 SPACE_MARGIN = 1024 ** 3
 DEFAULT_BACKUP_DIR_NAME = "T440W-backups"
+EDL_BYTES_PER_SECOND = 35 * 1000 * 1000
+UNTESTED_FEATURES = (
+    "telephony, cameras, Bluetooth, carrier behavior and broad app compatibility"
+)
+EDL_ENTRY_PROMPT = (
+    "Put the T440W in EDL mode:\n"
+    "  - if Android is running and ADB is authorized: adb reboot edl\n"
+    "  - otherwise: power off, hold both volume keys, and connect USB\n"
+    "Then press Enter."
+)
 CLOUD_SYNC_MARKERS = (
     "cloudstorage",
     "mobile documents",
@@ -405,8 +416,10 @@ def verify_reference_gpt(
     actual_geometry = gpt_geometry_sha256(parts)
     if actual_geometry != expected_geometry:
         raise SystemExit(
-            f"error: GPT geometry digest is {actual_geometry}, "
-            f"expected {expected_geometry}"
+            "error: unsupported partition layout. The partition table does "
+            "not match the supported T440W (geometry digest "
+            f"{actual_geometry}, expected {expected_geometry}). Nothing was "
+            "written."
         )
     mapped = partition_map(parts)
     for target in ("vbmeta_system_b", "init_boot_b", "vbmeta_b"):
@@ -674,8 +687,7 @@ def backup_targets(
     slot = get_active_slot(loader, backup_dir / "logs" / "get-active-slot.log")
     if slot != "b":
         raise SystemExit(
-            f"error: {release} requires slot B to be active before any release "
-            "write; this installer does not modify GPT slot metadata"
+            slot_error(slot, release, "No release range was written.")
         )
     print("OK  active slot is B")
 
@@ -791,6 +803,100 @@ def verify_target_backup(
     }
 
 
+def flash_phrase(release: str) -> str:
+    return f"FLASH T440W {release}"
+
+
+def estimate_minutes(size: int) -> int:
+    return max(1, math.ceil(size / EDL_BYTES_PER_SECOND / 60))
+
+
+def confirm_install_plan(
+    manifest: dict[str, Any], assets: list[dict[str, Any]]
+) -> None:
+    release = manifest["release"]
+    device = manifest["device"]
+    full = device["total_sectors"] * device["sector_size"]
+    ranges = sum(asset["size"] for asset in assets)
+    print()
+    print("What this installer does:")
+    print(
+        "  1. Checks this computer, then the phone in EDL mode: model, "
+        "storage, partition table and slot B. This takes seconds and writes "
+        "nothing."
+    )
+    print(f"  2. Downloads and verifies the release images ({format_size(ranges)}).")
+    print(
+        f"  3. Copies the phone's whole storage to a full backup "
+        f"({format_size(full)}, about {estimate_minutes(full)} minutes)."
+    )
+    print(
+        f"  4. Backs up the {len(assets)} ranges it will replace "
+        f"({format_size(ranges)}, about {estimate_minutes(ranges)} minutes)."
+    )
+    print(
+        "  5. Writes the release to slot B and reads every range back "
+        f"(about {estimate_minutes(3 * ranges)} minutes)."
+    )
+    print("  6. After you boot the phone, runs security checks over ADB.")
+    print("  Times assume about 35 MB/s over EDL.")
+    print()
+    print("You will be asked to type:")
+    print("  BACKUP SAFE  after copying the full backup to a second safe place")
+    print(f"  {flash_phrase(release)}  right before anything is written")
+    print()
+    print(f"Not release-tested yet: {UNTESTED_FEATURES}.")
+    answer = input("Continue with these limits? [y/N] ").strip().lower()
+    if answer not in ("y", "yes"):
+        raise SystemExit("aborted: nothing was changed")
+
+
+def offer_magisk_manager() -> None:
+    apk = install.load_postboot_expectations()["magisk_manager_apk"]
+    print()
+    print(
+        "Magisk Manager is the app for granting root to apps you choose. "
+        "Installing it leaves ADB non-root, and every app stays denied until "
+        "you grant it in Magisk's Superuser screen."
+    )
+    answer = input("Install Magisk Manager now? [y/N] ").strip().lower()
+    if answer not in ("y", "yes"):
+        print("Skipped. To install it later, see docs/guides/using-the-rom.md.")
+        return
+    # SECURITY-REVIEW: fixed adb arguments; load_postboot_expectations limits
+    # the APK path to /system/...apk with no shell metacharacters.
+    status = subprocess.run(
+        ["adb", "shell", "pm", "install", "-r", "-g", apk], check=False
+    )
+    if status.returncode != 0:
+        raise SystemExit(
+            "error: Magisk Manager was not installed; see the adb output above "
+            "and docs/guides/using-the-rom.md"
+        )
+    print("OK  Magisk Manager installed. Grant root only to apps you trust.")
+
+
+def run_post_boot_steps() -> None:
+    print()
+    print("Boot the phone, wait for Android, and allow USB debugging if asked.")
+    answer = input("Run the post-boot security checks now? [Y/n] ").strip().lower()
+    if answer not in ("", "y", "yes"):
+        print("Skipped. Run tooling/scripts/verify-post-boot.sh after booting.")
+        return
+    status = subprocess.run(
+        [str(REPO_ROOT / "tooling/scripts/verify-post-boot.sh")],
+        cwd=REPO_ROOT,
+        check=False,
+    )
+    if status.returncode != 0:
+        raise SystemExit(
+            "error: post-boot checks failed. Do not install Magisk Manager or "
+            "grant root. Rerun tooling/scripts/verify-post-boot.sh, and file a "
+            "device report if it still fails."
+        )
+    offer_magisk_manager()
+
+
 def confirm_exact(prompt: str, phrase: str) -> None:
     print()
     print(prompt)
@@ -816,6 +922,15 @@ def write_flash_receipt(
     if in_progress is not None:
         receipt["in_progress"] = in_progress
     install.write_json(path, receipt)
+
+
+def slot_error(slot: str, release: str, outcome: str) -> str:
+    return (
+        f"error: slot {slot.upper()} is active. {release} installs only to slot "
+        "B, and phones on slot A are not supported yet (see "
+        f"https://github.com/{RELEASE_REPOSITORY}/issues/11). {outcome} This "
+        "installer never changes the active slot."
+    )
 
 
 def get_active_slot(loader: Path, log_path: Path) -> str:
@@ -949,8 +1064,7 @@ def verify_installed(
     slot = get_active_slot(loader, log_dir / "get-active-slot.log")
     if slot != "b":
         raise SystemExit(
-            f"error: the active slot is {slot.upper()}; {release} installs only "
-            "to slot B. No release range was read or written."
+            slot_error(slot, release, "No release range was read or written.")
         )
     print("OK  active slot is B")
     state = check_installed_ranges(
@@ -991,10 +1105,7 @@ def flash(
         )
     slot = get_active_slot(loader, preflight_logs / "get-active-slot.log")
     if slot != "b":
-        raise SystemExit(
-            f"error: {release} requires slot B to be active before writing; "
-            "no range was modified"
-        )
+        raise SystemExit(slot_error(slot, release, "No range was modified."))
     print("OK  active slot is B")
     flash_dir.mkdir(exist_ok=True)
     receipt_path = flash_dir / "flash-receipt.json"
@@ -1161,7 +1272,7 @@ def flash(
         confirm_exact(
             f"This will overwrite {len(remaining)} raw slot-B range(s) on "
             "the connected phone.",
-            f"FLASH T440W {release}",
+            flash_phrase(release),
         )
 
     for asset in remaining:
@@ -1452,9 +1563,7 @@ def edl_present() -> bool:
     return status.returncode == 0
 
 
-def wait_for_edl(
-    prompt: str = "Put the T440W in EDL mode, then press Enter.",
-) -> None:
+def wait_for_edl(prompt: str = EDL_ENTRY_PROMPT) -> None:
     while True:
         print()
         print(prompt)
@@ -1497,8 +1606,7 @@ def require_slot_b(loader: Path, log_path: Path, release: str) -> None:
     slot = get_active_slot(loader, log_path)
     if slot != "b":
         raise SystemExit(
-            f"error: the active slot is {slot.upper()}; {release} installs only "
-            "to slot B. Nothing was downloaded or written."
+            slot_error(slot, release, "Nothing was downloaded or written.")
         )
     print("OK  active slot is B")
 
@@ -1541,6 +1649,8 @@ def guided_install(
         print(f"OK  archived the previous session to {archive}")
         print("    Its full and target backups were not moved or deleted.")
         session = {"schema": 1, "release": release}
+
+    confirm_install_plan(manifest, assets)
 
     # Identity, GPT and slot checks take seconds, so run them before the
     # multi-gigabyte download.
@@ -1673,16 +1783,7 @@ def guided_install(
     session["flash_complete"] = True
     save_guided_session(session)
 
-    answer = input(
-        "After Android has booted and ADB is connected, run post-boot checks? "
-        "[y/N] "
-    ).strip().lower()
-    if answer in ("y", "yes"):
-        subprocess.run(
-            [str(REPO_ROOT / "tooling/scripts/verify-post-boot.sh")],
-            cwd=REPO_ROOT,
-            check=True,
-        )
+    run_post_boot_steps()
 
 
 def parse_args() -> argparse.Namespace:
@@ -1770,9 +1871,7 @@ def main() -> int:
         )
         slot = get_active_slot(loader, probe_logs / "get-active-slot.log")
         if slot != "b":
-            raise SystemExit(
-                f"error: {release} requires active slot B; no write was performed"
-            )
+            raise SystemExit(slot_error(slot, release, "Nothing was written."))
         print("OK  active slot is B")
     elif args.backup_targets:
         if args.full_backup is None:

@@ -20,6 +20,8 @@ EXPECTED_MANIFEST_SHA256 = (
 )
 SECTOR_SIZE = 512
 GPT_SIGNATURE = b"EFI PART"
+POSTBOOT_EXPECTATIONS = REPO_ROOT / f"tooling/releases/{RELEASE}-postboot.json"
+POSTBOOT_FIELDS = ("slot_suffix", "sdk", "abi", "fingerprint", "magisk_manager_apk")
 
 
 def sha256_file(path: Path, *, progress_label: str | None = None) -> str:
@@ -246,8 +248,10 @@ def verify_reference_gpt(
     actual_geometry = gpt_geometry_sha256(parts)
     if actual_geometry != expected_geometry:
         raise SystemExit(
-            f"error: GPT geometry digest is {actual_geometry}, "
-            f"expected {expected_geometry}"
+            "error: unsupported partition layout. The partition table does "
+            "not match the supported T440W (geometry digest "
+            f"{actual_geometry}, expected {expected_geometry}). Nothing was "
+            "written."
         )
     mapped = partition_map(parts)
     for target in ("vbmeta_system_b", "init_boot_b", "vbmeta_b"):
@@ -324,17 +328,24 @@ def check_edl_identity(
     expected_hwid = manifest["device"]["hwid"].lower()
     hwid = identity.get("hwid")
     if hwid != expected_hwid:
-        raise SystemExit(f"error: live HWID is {hwid}, expected {expected_hwid}")
+        raise SystemExit(
+            "error: wrong phone model. This release supports only the TCL "
+            f"T440W (HWID {expected_hwid}); the connected phone reports "
+            f"{hwid}. Nothing was written."
+        )
     total_blocks = identity.get("total_blocks")
     if total_blocks != manifest["device"]["total_sectors"]:
         raise SystemExit(
-            f"error: live storage has {total_blocks} sectors, expected "
-            f"{manifest['device']['total_sectors']}"
+            "error: unsupported storage layout. The connected phone has "
+            f"{total_blocks} storage sectors; the supported T440W has "
+            f"{manifest['device']['total_sectors']}. Nothing was written."
         )
     block_size = identity.get("block_size")
     if block_size != manifest["device"]["sector_size"]:
         raise SystemExit(
-            f"error: live block size is {block_size}, expected {SECTOR_SIZE}"
+            "error: unsupported storage layout. The connected phone uses "
+            f"{block_size}-byte sectors; the supported T440W uses "
+            f"{SECTOR_SIZE}. Nothing was written."
         )
 
 
@@ -380,3 +391,24 @@ def load_release() -> tuple[dict[str, Any], list[dict[str, Any]]]:
         )
     manifest = load_json(DEFAULT_MANIFEST)
     return manifest, validate_manifest(manifest)
+
+
+def load_postboot_expectations(path: Path | None = None) -> dict[str, str]:
+    """Read the expected post-boot properties for the supported release."""
+    path = path or POSTBOOT_EXPECTATIONS
+    value = load_json(path)
+    if value.get("schema") != 1 or value.get("release") != RELEASE:
+        raise SystemExit(
+            f"error: post-boot expectations are not for {RELEASE}: {path}"
+        )
+    result: dict[str, str] = {}
+    for field in POSTBOOT_FIELDS:
+        item = value.get(field)
+        if not isinstance(item, str) or not re.fullmatch(r"[ -~]+", item):
+            raise SystemExit(f"error: invalid {field} in {path}")
+        result[field] = item
+    # The APK path is passed to `adb shell`, which runs it through a shell.
+    apk = result["magisk_manager_apk"]
+    if not re.fullmatch(r"/system/[A-Za-z0-9_./-]+\.apk", apk) or ".." in apk:
+        raise SystemExit(f"error: invalid magisk_manager_apk in {path}")
+    return result
