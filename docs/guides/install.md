@@ -10,9 +10,32 @@ Returning to stock requires the same phone's full verified eMMC backup.
 ## Requirements
 
 - a T440W already active on slot B
-- macOS or Linux with Python 3, ADB, and about 65 GiB free
+- macOS or Linux with Python 3.10 or newer, libusb, and ADB
+- about 40 GiB free if everything is on one disk; the installer checks each
+  disk before downloading or backing anything up
 - a direct, data-capable USB connection
-- protected storage outside this repository for the backup
+- a second protected location, such as an external drive, for a copy of the
+  backup
+
+On macOS, install libusb with `brew install libusb`. On Linux, install
+`libusb-1.0-0` (Debian/Ubuntu) or `libusb1` (Fedora), and let your user open
+the EDL device:
+
+```bash
+sudo cp tooling/linux/51-edl.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+ADB is only needed for `adb reboot edl` and the post-boot checks; the
+installer warns if it is missing.
+
+## Backup location
+
+The installer asks where to put the full backup (about 29 GiB) and suggests
+`~/T440W-backups`. It must be outside this repository, and the installer warns
+if the folder looks cloud-synced. Pass `--backup-dir /path/to/folder` to skip
+the question. Smaller target backups stay under `artifacts/backups/` in the
+repository.
 
 ## Run
 

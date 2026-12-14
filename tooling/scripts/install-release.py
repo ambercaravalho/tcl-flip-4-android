@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -30,6 +31,22 @@ GPT_SIGNATURE = b"EFI PART"
 READ_GPT_SECTORS = 34
 RELEASE_REPOSITORY = "ambercaravalho/tcl-flip-4-android"
 QUICK_CHECK_MAX_SIZE = 16 * 1024 * 1024
+MIN_PYTHON = (3, 10)
+SPACE_MARGIN = 1024 ** 3
+DEFAULT_BACKUP_DIR_NAME = "T440W-backups"
+CLOUD_SYNC_MARKERS = (
+    "cloudstorage",
+    "mobile documents",
+    "icloud",
+    "dropbox",
+    "onedrive",
+    "google drive",
+    "googledrive",
+    "protondrive",
+    "nextcloud",
+    "pcloud",
+    "box sync",
+)
 
 
 def format_size(size: int) -> str:
@@ -1265,6 +1282,169 @@ def repo_artifact_path(value: Any, label: str) -> Path:
     return path
 
 
+def libusb_hint() -> str:
+    if sys.platform == "darwin":
+        return (
+            "Install it with `brew install libusb`. On Apple silicon, if it is "
+            "installed but still not found, run with "
+            "DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib."
+        )
+    return (
+        "Install it with `sudo apt install libusb-1.0-0` (Debian/Ubuntu) or "
+        "`sudo dnf install libusb1` (Fedora)."
+    )
+
+
+def check_host_tools() -> None:
+    if shutil.which("adb") is None:
+        print(
+            "WARNING  adb was not found. It is only needed for `adb reboot edl` "
+            "and the post-boot checks. Install Android platform-tools "
+            "(`brew install --cask android-platform-tools` on macOS, "
+            "`sudo apt install adb` on Debian/Ubuntu)."
+        )
+    try:
+        import usb.core
+    except ImportError as exc:
+        raise SystemExit(
+            "error: pyusb is not installed for this Python. Start the installer "
+            "with tooling/scripts/install-release.sh, which sets it up."
+        ) from exc
+    try:
+        usb.core.find(idVendor=0x05C6, idProduct=0x9008)
+    except usb.core.NoBackendError as exc:
+        raise SystemExit(
+            f"error: the libusb library was not found. {libusb_hint()}"
+        ) from exc
+    print("OK  host tools")
+
+
+def looks_cloud_synced(path: Path) -> bool:
+    text = str(path).lower()
+    return any(marker in text for marker in CLOUD_SYNC_MARKERS)
+
+
+def validate_backup_dir(raw: str) -> Path:
+    # SECURITY-REVIEW: user-controlled path. It must be absolute and outside
+    # the repository; the installer only creates a new image there (backup.sh
+    # refuses to overwrite) and then opens it read-only for verification.
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        raise SystemExit(f"error: use an absolute backup folder path: {raw}")
+    path = path.resolve()
+    try:
+        path.relative_to(REPO_ROOT.resolve())
+    except ValueError:
+        pass
+    else:
+        raise SystemExit(
+            f"error: keep the full backup outside this repository: {path}"
+        )
+    if path.exists() and not path.is_dir():
+        raise SystemExit(f"error: backup folder is not a directory: {path}")
+    return path
+
+
+def session_full_backup_path(value: Any) -> Path:
+    if not isinstance(value, str):
+        raise SystemExit("error: invalid full backup in guided session")
+    if not Path(value).is_absolute():
+        return repo_artifact_path(value, "full backup")
+    path = Path(value)
+    if path.suffix != ".img":
+        raise SystemExit(f"error: invalid full backup in guided session: {path}")
+    return validate_backup_dir(str(path.parent)) / path.name
+
+
+def choose_backup_dir(cli_value: Path | None) -> Path:
+    default = Path.home() / DEFAULT_BACKUP_DIR_NAME
+    if cli_value is not None:
+        backup_dir = validate_backup_dir(str(cli_value))
+    else:
+        print()
+        print("The full backup (about 29 GiB) is the only way back to stock.")
+        answer = input(f"Backup folder [{default}]: ").strip()
+        backup_dir = validate_backup_dir(answer or str(default))
+    if looks_cloud_synced(backup_dir):
+        print(
+            f"WARNING  {backup_dir} looks like a cloud-synced folder. The "
+            "backup holds your personal data and phone identifiers, and "
+            "syncing 29 GiB can be slow or incomplete."
+        )
+        answer = input("Use it anyway? [y/N] ").strip().lower()
+        if answer not in ("y", "yes"):
+            raise SystemExit("aborted: choose a local backup folder")
+    print(f"OK  full backup folder: {backup_dir}")
+    return backup_dir
+
+
+def space_needs(
+    manifest: dict[str, Any],
+    assets: list[dict[str, Any]],
+    session: dict[str, Any],
+    full_backup: Path,
+) -> list[tuple[Path, int, str]]:
+    device = manifest["device"]
+    release_dir = REPO_ROOT / "artifacts/releases" / manifest["release"]
+    ranges = sum(asset["size"] for asset in assets)
+    needs = []
+    if not full_backup.exists():
+        needs.append(
+            (
+                full_backup.parent,
+                device["total_sectors"] * device["sector_size"],
+                "full backup",
+            )
+        )
+    missing = sum(
+        asset["size"]
+        for asset in assets
+        if not (release_dir / asset["name"]).is_file()
+        or (release_dir / asset["name"]).stat().st_size != asset["size"]
+    )
+    needs.append((release_dir, missing, "release images"))
+    # Target backups plus the pre-write and post-write read-backs that
+    # flash() keeps beside them.
+    if "target_backup" in session:
+        target_dir = repo_artifact_path(session["target_backup"], "target backup")
+        needs.append((target_dir, 2 * ranges, "flash read-backs"))
+    else:
+        needs.append(
+            (REPO_ROOT / "artifacts/backups", 3 * ranges, "target backups")
+        )
+    return needs
+
+
+def nearest_existing(path: Path) -> Path:
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    return path
+
+
+def check_free_space(needs: list[tuple[Path, int, str]]) -> None:
+    volumes: dict[int, tuple[Path, int, list[str]]] = {}
+    for path, size, label in needs:
+        if size <= 0:
+            continue
+        existing = nearest_existing(path)
+        key = existing.stat().st_dev
+        first, total, labels = volumes.get(key, (existing, 0, []))
+        volumes[key] = (first, total + size, [*labels, label])
+    for path, total, labels in volumes.values():
+        required = total + SPACE_MARGIN
+        free = shutil.disk_usage(path).free
+        if free < required:
+            raise SystemExit(
+                f"error: the disk holding {path} has {format_size(free)} free; "
+                f"{format_size(required)} is needed for {', '.join(labels)}. "
+                "Free some space and rerun. Nothing was downloaded or written."
+            )
+        print(
+            f"OK  {format_size(free)} free on the disk holding {path} "
+            f"({format_size(required)} needed)"
+        )
+
+
 def edl_present() -> bool:
     checker = REPO_ROOT / "tooling/scripts/check-device.sh"
     # SECURITY-REVIEW: fixed repository script with no arguments.
@@ -1327,11 +1507,20 @@ def guided_install(
     manifest: dict[str, Any],
     assets: list[dict[str, Any]],
     loader: Path,
+    *,
+    backup_dir: Path | None = None,
 ) -> None:
     release = manifest["release"]
     session = load_guided_session(release)
     print(f"T440W Android installer ({release}, latest supported release)")
     print("This supports only the exact T440W hardware and slot-B layout.")
+    check_host_tools()
+    if looks_cloud_synced(REPO_ROOT):
+        print(
+            f"WARNING  this repository is in a cloud-synced folder ({REPO_ROOT}). "
+            "Target backups, logs and the session's phone identifiers are "
+            "stored under artifacts/ and evidence/ here."
+        )
 
     if session.get("flash_complete") is True:
         action = choose_completed_session_action(release, assets)
@@ -1396,6 +1585,17 @@ def guided_install(
                 "docs/runbooks/backup-and-restore.md."
             )
 
+    if "full_backup" in session:
+        full_backup = session_full_backup_path(session["full_backup"])
+    else:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        full_backup = (
+            choose_backup_dir(backup_dir) / f"t440w-full-emmc-{stamp}.img"
+        )
+        session["full_backup"] = str(full_backup)
+        save_guided_session(session)
+    check_free_space(space_needs(manifest, assets, session, full_backup))
+
     _, asset_paths = ensure_release_assets(manifest, assets)
     session["assets_verified"] = True
     save_guided_session(session)
@@ -1411,18 +1611,9 @@ def guided_install(
     )
     require_slot_b(loader, recheck_dir / "get-active-slot.log", release)
 
-    if "full_backup" in session:
-        full_backup = repo_artifact_path(session["full_backup"], "full backup")
-    else:
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        full_backup = (
-            REPO_ROOT / "artifacts/backups" / f"t440w-full-emmc-{stamp}.img"
-        )
-        session["full_backup"] = str(full_backup.relative_to(REPO_ROOT))
-        save_guided_session(session)
-
     receipt = backup_receipt_path(full_backup)
     if not full_backup.exists() and not receipt.exists():
+        full_backup.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             [str(REPO_ROOT / "tooling/scripts/backup.sh"), str(full_backup)],
             cwd=REPO_ROOT,
@@ -1442,8 +1633,8 @@ def guided_install(
     )
     if not backup_is_protected(session, backup_digest):
         confirm_exact(
-            "Copy the full backup and its receipt to protected storage outside "
-            "this repository before continuing.",
+            f"Copy {full_backup} and {receipt.name} to a second protected "
+            "location, such as an external drive, before continuing.",
             "BACKUP SAFE",
         )
         session["backup_protected"] = True
@@ -1524,6 +1715,12 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="write and read back the release after interactive confirmation",
     )
+    parser.add_argument(
+        "--backup-dir",
+        type=Path,
+        help="folder outside the repository for the guided full backup "
+        f"(default: ~/{DEFAULT_BACKUP_DIR_NAME}, asked interactively)",
+    )
     parser.add_argument("--full-backup", type=Path)
     parser.add_argument(
         "--target-backup",
@@ -1535,12 +1732,20 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    if sys.version_info < MIN_PYTHON:
+        raise SystemExit(
+            f"error: Python {'.'.join(map(str, MIN_PYTHON))} or newer is "
+            f"required; this is {sys.version.split()[0]}. Install a newer "
+            "Python, delete .venv, and rerun tooling/scripts/install-release.sh."
+        )
     manifest, assets = install.load_release()
     loader = verify_loader(manifest)
+    if args.backup_dir is not None and not args.guided:
+        raise SystemExit("error: --backup-dir is only used with --guided")
     if args.guided:
         if args.release_dir is not None:
             raise SystemExit("error: --guided does not accept release_dir")
-        guided_install(manifest, assets, loader)
+        guided_install(manifest, assets, loader, backup_dir=args.backup_dir)
         return 0
     if args.verify_installed:
         if args.release_dir is not None:
