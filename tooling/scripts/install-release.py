@@ -24,10 +24,6 @@ import t440w_install_lib as install
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MANIFEST = REPO_ROOT / "tooling/releases/v0.1.0.json"
-EXPECTED_MANIFEST_SHA256 = (
-    "bcfb36e7892e649de3b7e171976f5cf47ee64616751c20b838301c5b3f87c7b3"
-)
 EDL = REPO_ROOT / "tooling/scripts/edl"
 SECTOR_SIZE = 512
 GPT_SIGNATURE = b"EFI PART"

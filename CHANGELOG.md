@@ -17,10 +17,27 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 - A release policy: tags are never moved or deleted, published releases are
   immutable, and corrections ship as a new patch release.
 
+- A test that checks every EDL command the installer and shell scripts build
+  against the vendored client's usage, including the rule that reads use
+  `--skipresponse` and writes never do.
+
 ### Changed
 
 - `main` is protected. Changes land through pull requests with passing CI and
   are squash-merged.
+
+### Fixed
+
+- The guided installer's active-slot read was rejected by the EDL client
+  before reaching the phone, and the dump, target-backup and flash steps
+  failed after reconnecting because the phone only reports its identity on
+  the first connection. The identity captured at the start of the session is
+  now reused. Thanks to @ML-Datascientist
+  ([#1](https://github.com/ambercaravalho/tcl-flip-4-android/pull/1)).
+- Installer session files, which include the phone's chip and eMMC serials,
+  are now ignored by Git.
+- Removed a stale, unused copy of the release manifest digest from the
+  installer.
 
 ## [0.1.0] - 2026-11-01
 
