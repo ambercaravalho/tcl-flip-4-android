@@ -4,15 +4,34 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-14
+
+Hardware confirmation and installer prerelease. The installer still installs the unchanged v0.1.0 images. On the reference phone, the guided installer has now installed that published set, read every range back, and booted it, and the phone passed every post-boot check. A phone already running v0.1.0 does not need to be reflashed.
+
 ### Added
 
+- The [2026-12-14 guided install finding](docs/findings/2026-12-14-13-published-set-guided-install.md) records the first full guided install on hardware. It ran from the plan screen through backups, flash with read-back, and post-boot checks, then a fresh read-only check matched all 8 published ranges. The phone booted with verified boot green and locked, SELinux enforcing and non-root ADB, and the panel, keys, Contacts cursor and Messages worked.
 - The guided installer can now install over a modified phone, one that already carries part of the release. Before, it refused and wrote nothing. Now it explains that the full backup will capture the modified state rather than stock, tells you to keep any older stock backup, and continues only after you type `BACK UP MODIFIED PHONE`. It writes a `.NOTE.txt` file beside that backup, then backs up the ranges it will replace and installs as usual. See [troubleshooting](docs/guides/troubleshooting.md#the-installer-says-part-of-the-release-is-already-on-the-phone).
+
+### Changed
+
+- [GPL source status](docs/reference/gpl-source-status.md) now sends the source request to TCL by email (`service-us@tcl.com`, copy to `privacy.na@tcl.com`), because SourceForge tickets go unanswered and TCL USA's phone and chat support did not work. It also documents the fallbacks: certified mail to TCL's US and Hong Kong addresses after 30 days without a reply, then a report to the Software Freedom Conservancy.
 
 ### Fixed
 
 - The installer no longer asks you to press Enter when the phone is already in EDL mode. It asks only when the phone isn't detected.
 - Running `--verify-installed` and then the guided installer in the same EDL session no longer fails the identity check. Each step saves the identity the phone reported. A later step reuses it only when the phone's partition table matches, and otherwise asks you to reset the phone and enter EDL again.
 - Closing input or pressing Ctrl-C at a prompt now stops the installer with a plain message instead of a Python traceback. Before anything is written, the message says nothing was changed. After a partial write, it says not to reboot, to keep the phone in EDL and rerun the installer, and names the folder holding the session's read-backs.
+
+### Known issues
+
+- During a guided install, the full backup step ends with a line telling you to hold Power to leave EDL. Ignore it and keep the phone in EDL; the installer continues in the same session ([#72](https://github.com/ambercaravalho/tcl-flip-4-android/issues/72)).
+- Phones active on slot A are not supported ([#11](https://github.com/ambercaravalho/tcl-flip-4-android/issues/11)).
+- Telephony, cameras, Bluetooth, carrier behavior and broad app compatibility are not release-tested ([#26](https://github.com/ambercaravalho/tcl-flip-4-android/issues/26)).
+- The display depends on a helper that reasserts client composition once per second ([#20](https://github.com/ambercaravalho/tcl-flip-4-android/issues/20)).
+- There is no guided restore to stock yet ([#12](https://github.com/ambercaravalho/tcl-flip-4-android/issues/12)).
+- AVB uses the public AOSP test keys.
+- TCL has not published source for the GPL kernel modules in `vendor_dlkm_b`; the source request has not been sent yet ([#29](https://github.com/ambercaravalho/tcl-flip-4-android/issues/29)).
 
 ## [0.1.2] - 2026-12-14
 
@@ -123,7 +142,8 @@ Initial alpha prerelease for the TCL Flip 4 5G / Go Flip 5G (T440W), installed o
 - AVB uses the public AOSP test keys.
 - The binary-patched GPL `msm_drm.ko` lacks matching corresponding source.
 
-[Unreleased]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ambercaravalho/tcl-flip-4-android/releases/tag/v0.1.0

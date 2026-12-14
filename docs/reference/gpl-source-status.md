@@ -25,15 +25,17 @@ The release does not redistribute the kernel image itself: `boot_b` and `vendor_
 
 ## Source request
 
-Requests go to two channels, because neither has a reliable response record:
+Tickets on the [`tcl-mobile` SourceForge tracker](https://sourceforge.net/p/tcl-mobile/tickets/) go unanswered, and in December 2026 TCL USA's support phone line and live chat did not work, so the request goes by email, with certified mail as the fallback:
 
-- a ticket on the [`tcl-mobile` SourceForge tracker](https://sourceforge.net/p/tcl-mobile/tickets/), where TCL's uploader `tctdeveloper` has answered earlier requests and other GPL kernel requests are open;
-- TCL USA customer support at [support.tcl.com](https://support.tcl.com/) or 1-855-224-4228.
+- **Email:** to `service-us@tcl.com`, the TCL US after-sales address published on [TCL's support FAQ](https://www.tcl.com/global/en/support-mobile/faq/q1783503603471412), with a copy to `privacy.na@tcl.com`, the mailbox of TCT Mobile, Inc., TCL's US mobile-phone subsidiary, published in [TCL's privacy notice](https://www.tcl.com/global/en/privacy-notice). The copy address is not a GPL channel, but it reaches the right legal entity.
+- **No reply within 30 days:** send the same text by certified mail to TCT Mobile, Inc., 189 Technology Drive, Irvine, CA 92618, and to TCL Communication Ltd., 5/F, Building 22E, 22 Science Park East Avenue, Hong Kong Science Park, Shatin, NT, Hong Kong (the manufacturer address printed in TCL phone leaflets).
+- **Still no source:** report the case to the [Software Freedom Conservancy](https://sfconservancy.org/copyleft-compliance/)'s GPL compliance project.
+- **Not used:** `tclmobilecare@tcl.com`, which appears in search summaries but traces back to a paste that hides addresses, so it is unverified.
 
 | Date | Channel | Status |
 | --- | --- | --- |
-| Not yet sent | SourceForge ticket | Draft below |
-| Not yet sent | TCL USA support | Draft below |
+| Not yet sent | Email to `service-us@tcl.com`, copy to `privacy.na@tcl.com` | Draft below |
+| — | Certified mail to both addresses above | Only if the email gets no reply within 30 days |
 
 Request text (the sender adds their name and the phone's software version from Settings; an IMEI is not required by the GPL and should not be posted publicly):
 
@@ -54,6 +56,6 @@ Request text (the sender adds their name and the phone's software version from S
 >
 > The `tcl-mobile` SourceForge project does not have an archive for this model. The T440G and `gflip65dish` archives there contain 4.19 and 5.15 kernel trees, which do not match this 6.1.78 build.
 >
-> Please publish the source on SourceForge or send me a download link. Thank you.
+> Please publish the source on SourceForge or send me a download link, and confirm receipt of this request. Thank you.
 >
 > [name]
