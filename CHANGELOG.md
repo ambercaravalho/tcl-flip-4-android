@@ -1,0 +1,59 @@
+# Changelog
+
+All notable user-visible changes are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
+[semantic versioning](https://semver.org/). Known problems and planned work
+are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-android/issues).
+
+## [Unreleased]
+
+### Added
+
+- Continuous integration runs the tooling tests and shell syntax checks on
+  macOS and Linux for every pull request.
+- Issue forms for device reports, bugs and feature requests, plus a pull
+  request template.
+- `CONTRIBUTING.md`, `SECURITY.md` and this changelog.
+- A release policy: tags are never moved or deleted, published releases are
+  immutable, and corrections ship as a new patch release.
+
+### Changed
+
+- `main` is protected. Changes land through pull requests with passing CI and
+  are squash-merged.
+
+## [0.1.0] - 2026-11-01
+
+Initial alpha prerelease for the TCL Flip 4 5G / Go Flip 5G (T440W), installed
+on slot B with the guided installer.
+
+### Added
+
+- Android 14 on the stock kernel and vendor stack.
+- Persistent 240x320 client-composed physical display.
+- Physical keypad navigation and a toggleable D-pad cursor.
+- microG and Aurora Store.
+- Enforcing SELinux, authenticated non-root ADB, and Magisk-managed per-app
+  root.
+- Guided installer with a device-bound full backup, identity, GPT and slot
+  checks, and read-back of every written range.
+
+### Fixed
+
+- The v0.1.0 prerelease was republished in place on the day of release,
+  before the release policy existed. The replacement images keep the display
+  composition helper running for the life of the system (the first images
+  stopped it after one minute, and the panel later flickered) and ship keypad
+  revision 3, whose changed size prevents Android from reusing a stale package
+  manifest. See the
+  [release display regression finding](docs/findings/2026-11-01-11-release-display-regression.md).
+
+### Known issues
+
+- Telephony, cameras, Bluetooth, carrier behavior and broad app compatibility
+  are not release-tested.
+- AVB uses the public AOSP test keys.
+- The binary-patched GPL `msm_drm.ko` lacks matching corresponding source.
+
+[Unreleased]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ambercaravalho/tcl-flip-4-android/releases/tag/v0.1.0

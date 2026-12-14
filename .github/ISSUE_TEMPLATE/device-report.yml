@@ -1,0 +1,98 @@
+name: Device install or usage report
+description: Report how an install went and what works on your T440W.
+title: "[Device report] "
+labels: ["device-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. Reports from more phones are the most useful contribution right now.
+
+        **Do not paste personal data.** Never attach eMMC backups or partition dumps, and redact serial numbers, IMEI numbers and phone numbers from any output you paste.
+  - type: input
+    id: model
+    attributes:
+      label: Model and carrier
+      description: Model number from the label or stock settings, and the carrier the phone was sold for.
+      placeholder: T440W, T-Mobile
+    validations:
+      required: true
+  - type: input
+    id: release
+    attributes:
+      label: Release installed
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Host computer
+      placeholder: macOS 15 on Apple Silicon, Python 3.14
+    validations:
+      required: true
+  - type: dropdown
+    id: install-result
+    attributes:
+      label: Install result
+      options:
+        - Installed and booted
+        - Installer stopped before writing
+        - Installer stopped during or after writing
+        - Installed but did not boot
+    validations:
+      required: true
+  - type: textarea
+    id: installer-output
+    attributes:
+      label: Installer output
+      description: Paste the relevant installer output, especially any error. Redact serials first.
+      render: text
+  - type: input
+    id: fingerprint
+    attributes:
+      label: Build fingerprint
+      description: Output of `adb shell getprop ro.build.fingerprint`, if the phone booted.
+  - type: textarea
+    id: post-boot
+    attributes:
+      label: Post-boot check
+      description: Output of `tooling/scripts/verify-post-boot.sh`, if the phone booted.
+      render: text
+  - type: textarea
+    id: display
+    attributes:
+      label: Physical display
+      description: Describe what the panel itself shows, not an ADB screenshot. Note any flicker, gray screen or stale image, and when it started.
+    validations:
+      required: true
+  - type: textarea
+    id: keypad
+    attributes:
+      label: Keypad and cursor
+      description: Do Back, Home, Messages, Contacts (cursor toggle), the D-pad and the number keys behave as described in the user guide?
+  - type: checkboxes
+    id: hardware-works
+    attributes:
+      label: Hardware that works
+      description: Tick only what you tested and found working. Describe failures below.
+      options:
+        - label: Voice calls (earpiece, speaker, microphone)
+        - label: SMS
+        - label: MMS
+        - label: Mobile data
+        - label: VoLTE or Wi-Fi calling
+        - label: Wi-Fi
+        - label: Bluetooth
+        - label: GPS
+        - label: Cameras
+        - label: Wired headset
+        - label: Vibration
+        - label: Charging and battery life
+        - label: Sleep and wake
+        - label: Flip lid open and close
+  - type: textarea
+    id: problems
+    attributes:
+      label: Problems and other notes
+      description: Anything that failed or behaved unexpectedly, with steps to reproduce.

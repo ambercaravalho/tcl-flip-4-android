@@ -127,3 +127,16 @@ only the eight images and five generated metadata/source assets in a draft
 prerelease. Compare remote asset names, sizes and digests against the verified
 stage before publishing. The [corrected v0.1.0 prerelease](https://github.com/ambercaravalho/tcl-flip-4-android/releases/tag/v0.1.0)
 already exists; verifying a rebuild does not require replacing it.
+
+## Release policy
+
+v0.1.0 was corrected by moving its tag and replacing its assets in place.
+Later releases follow these rules instead:
+
+- Never move or delete a release tag. A ruleset on `v*` tags blocks updates
+  and deletion.
+- Ship every correction as a new patch release, even on the same day.
+- Published releases are immutable; GitHub's immutable releases setting is on.
+- Move the `[Unreleased]` entries in [CHANGELOG.md](../../CHANGELOG.md) to the
+  new version, with its date, before tagging. Release notes list known issues.
+- Release changes land on `main` through a pull request like any other change.

@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in the ROM, installer or tooling does not work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **If an EDL write or read-back failed, do not reboot the phone.** Keep the installer output and backup directory, and include the error below.
+
+        Never attach eMMC backups or partition dumps, and redact serial and IMEI numbers.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Installer or host tooling
+        - Recovery or backup
+        - Display
+        - Keypad or cursor
+        - Telephony or radios
+        - Apps
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: release
+    attributes:
+      label: Release or commit
+      placeholder: v0.1.0 or a commit hash
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or logs
+      description: Redact identifiers before pasting.
+      render: text
+  - type: input
+    id: host
+    attributes:
+      label: Host computer
+      description: Needed for installer or tooling bugs.
+      placeholder: Ubuntu 24.04, Python 3.12

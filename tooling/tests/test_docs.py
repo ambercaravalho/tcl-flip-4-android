@@ -23,7 +23,13 @@ class DocumentationTests(unittest.TestCase):
                 path = target.split("#", 1)[0]
                 if path and not (document.parent / path).resolve().exists():
                     missing.append(f"{document.relative_to(REPO_ROOT)} -> {target}")
-        for document in (REPO_ROOT / "README.md", REPO_ROOT / "AGENTS.md"):
+        for document in (
+            REPO_ROOT / "README.md",
+            REPO_ROOT / "AGENTS.md",
+            REPO_ROOT / "CHANGELOG.md",
+            REPO_ROOT / "CONTRIBUTING.md",
+            REPO_ROOT / "SECURITY.md",
+        ):
             for target in LINK.findall(document.read_text(encoding="utf-8")):
                 if "://" not in target and not target.startswith("#"):
                     path = target.split("#", 1)[0]

@@ -58,3 +58,30 @@ hashes and intermediate read-backs are not release identities.
 - Distinguish the shipped display pair from experimental controls. See the
   [SPI evidence and trace gate](docs/reference/spi-display-path.md) before
   proposing another driver variant.
+
+## GitHub issues and pull requests
+
+All work is tracked in GitHub issues on `ambercaravalho/tcl-flip-4-android`.
+Pass `-R ambercaravalho/tcl-flip-4-android` to every `gh` command; the
+`upstream` remote is the retired `tcl-flip-4-root` repository.
+
+- Find or open the issue before starting work. File newly discovered deficits
+  as new issues instead of widening the current scope, and link them from the
+  pinned usability roadmap issue.
+- Never push to `main`. Work on a branch named `<type>/<issue>-<slug>` and open
+  a pull request that says `Fixes #N` or `Refs #N`. `main` requires a pull
+  request with passing CI and accepts squash merges only.
+- Update the issue as work progresses: decisions, the findings file for each
+  device session, negative results, and scope changes.
+- Close an issue only through a merged pull request or with a comment that
+  gives the verification evidence. Close as not planned only with a stated
+  reason. Leave unfinished issues open with their current status.
+- Label issues that need device writes or experiments `device-risk`; the
+  device gates above apply to them.
+- Record user-visible changes under `[Unreleased]` in
+  [CHANGELOG.md](CHANGELOG.md) in the same pull request.
+- Never move or delete release tags. Corrections ship as a new patch release;
+  see the release policy in
+  [Build and verify the release](docs/runbooks/build-and-release.md).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow.

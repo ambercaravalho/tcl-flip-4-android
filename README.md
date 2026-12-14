@@ -1,5 +1,7 @@
 # T440W Android 14
 
+[![CI](https://github.com/ambercaravalho/tcl-flip-4-android/actions/workflows/ci.yml/badge.svg)](https://github.com/ambercaravalho/tcl-flip-4-android/actions/workflows/ci.yml)
+
 An experimental Android ROM for the TCL Flip 4 5G / Go Flip 5G (T440W).
 It provides a stable physical display, keypad navigation, a D-pad cursor,
 microG, Aurora Store, and optional per-app root.
@@ -41,5 +43,8 @@ are not yet release-tested. AVB uses public AOSP test keys.
 - [Use the ROM](docs/guides/using-the-rom.md)
 - [Recover from a failed install](docs/runbooks/backup-and-restore.md)
 - [Research and maintainer documentation](docs/README.md)
+- [Changelog](CHANGELOG.md)
+- [Report a device result, bug or idea](https://github.com/ambercaravalho/tcl-flip-4-android/issues/new/choose)
+- [Contributing](CONTRIBUTING.md) and [security model](SECURITY.md)
 
 License and notices: [LICENSE](LICENSE), [NOTICE](NOTICE).

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Installation guide
+    url: https://github.com/ambercaravalho/tcl-flip-4-android/blob/main/docs/guides/install.md
+    about: Read this before installing or reporting an install problem.
+  - name: Using the ROM
+    url: https://github.com/ambercaravalho/tcl-flip-4-android/blob/main/docs/guides/using-the-rom.md
+    about: Controls, first boot, apps and root.
