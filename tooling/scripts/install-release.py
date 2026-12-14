@@ -46,6 +46,7 @@ EDL_ENTRY_PROMPT = (
     "Then press Enter."
 )
 NOTHING_CHANGED = "nothing was changed"
+MODIFIED_PHONE_PHRASE = "BACK UP MODIFIED PHONE"
 
 
 def ask(prompt: str, *, on_end: str = NOTHING_CHANGED) -> str:
@@ -891,6 +892,10 @@ def confirm_install_plan(
     print("  Times assume about 35 MB/s over EDL.")
     print()
     print("You will be asked to type:")
+    print(
+        f"  {MODIFIED_PHONE_PHRASE}  only if the phone already carries part "
+        "of this release, before the full backup"
+    )
     print("  BACKUP SAFE  after copying the full backup to a second safe place")
     print(f"  {flash_phrase(release)}  right before anything is written")
     print()
@@ -1538,13 +1543,34 @@ def session_full_backup_path(value: Any) -> Path:
     return validate_backup_dir(str(path.parent)) / path.name
 
 
-def choose_backup_dir(cli_value: Path | None) -> Path:
+def write_modified_backup_note(full_backup: Path, release: str) -> Path:
+    note = full_backup.with_name(f"{full_backup.name}.NOTE.txt")
+    if not note.exists():
+        note.write_text(
+            f"{full_backup.name} is a full backup of a T440W that carried a "
+            f"modified install (part of {release} plus other images), not "
+            "stock firmware. Restoring it returns the phone to that modified "
+            "state. Keep a stock backup separately; this one cannot replace "
+            f"it. Written by the {release} guided installer on "
+            f"{datetime.now(timezone.utc).strftime('%Y-%m-%d')}.\n",
+            encoding="utf-8",
+        )
+    return note
+
+
+def choose_backup_dir(cli_value: Path | None, *, modified: bool = False) -> Path:
     default = Path.home() / DEFAULT_BACKUP_DIR_NAME
     if cli_value is not None:
         backup_dir = validate_backup_dir(str(cli_value))
     else:
         print()
-        print("The full backup (about 29 GiB) is the only way back to stock.")
+        if modified:
+            print(
+                "The full backup (about 29 GiB) captures this phone's current "
+                "modified state, not stock."
+            )
+        else:
+            print("The full backup (about 29 GiB) is the only way back to stock.")
         answer = ask(f"Backup folder [{default}]: ").strip()
         backup_dir = validate_backup_dir(answer or str(default))
     if install.looks_cloud_synced(backup_dir):
@@ -1763,21 +1789,30 @@ def guided_install(
                     manifest, assets, loader, known_identity=identity
                 )
             return
-        if state == "partial":
-            raise SystemExit(
-                f"error: part of {release} is already on this phone, but this "
-                "computer has no target backups for that install. A new full "
-                "backup would capture a half-installed phone, so nothing was "
-                "downloaded or written. Keep the phone in EDL and see "
-                "docs/runbooks/backup-and-restore.md."
+        if state == "partial" and session.get("phone_state") != "modified":
+            confirm_exact(
+                f"Part of {release} is already on this phone and the rest "
+                "differs, so it carries a different or modified build, and "
+                "this computer has no target backups for it. If you continue, "
+                "the full backup captures this modified state, not stock. Keep "
+                "any older stock backup you have; it is the only way back to "
+                "stock. The target backups taken next become the rollback to "
+                "the current build. See docs/runbooks/backup-and-restore.md.",
+                MODIFIED_PHONE_PHRASE,
+                on_end="nothing was downloaded or written",
             )
+            session["phone_state"] = "modified"
+            save_guided_session(session)
 
     if "full_backup" in session:
         full_backup = session_full_backup_path(session["full_backup"])
     else:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         full_backup = (
-            choose_backup_dir(backup_dir) / f"t440w-full-emmc-{stamp}.img"
+            choose_backup_dir(
+                backup_dir, modified=session.get("phone_state") == "modified"
+            )
+            / f"t440w-full-emmc-{stamp}.img"
         )
         session["full_backup"] = str(full_backup)
         save_guided_session(session)
@@ -1812,6 +1847,10 @@ def guided_install(
             f"diagnosis, remove the session at {guided_session_path(release)}, "
             "and restart with a fresh output path."
         )
+    copy_names = receipt.name
+    if session.get("phone_state") == "modified":
+        note = write_modified_backup_note(full_backup, release)
+        copy_names = f"{receipt.name} and {note.name}"
 
     backup_receipt = load_json(receipt)
     backup_digest = require_hex_digest(
@@ -1819,7 +1858,7 @@ def guided_install(
     )
     if not backup_is_protected(session, backup_digest):
         confirm_exact(
-            f"Copy {full_backup} and {receipt.name} to a second protected "
+            f"Copy {full_backup} with {copy_names} to a second protected "
             "location, such as an external drive, before continuing.",
             "BACKUP SAFE",
             on_end="nothing was written to the phone; rerun the installer to "

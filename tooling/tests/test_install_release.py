@@ -1106,12 +1106,76 @@ class GuidedOrderingTests(unittest.TestCase):
             self.verify.call_args.kwargs["known_identity"], LIVE_IDENTITY
         )
 
-    def test_partial_install_without_target_backups_stops(self) -> None:
+    def test_modified_phone_stops_without_the_phrase(self) -> None:
         self.quick_state = "partial"
-        with self.assertRaises(SystemExit) as raised:
+        for answer in ("y", EOFError()):
+            with self.subTest(answer=answer):
+                self.calls.clear()
+                self.answers = [answer]
+
+                def reply(*_: object) -> str:
+                    value = self.answers.pop(0)
+                    if isinstance(value, BaseException):
+                        raise value
+                    return value
+
+                with (
+                    mock.patch("builtins.input", side_effect=reply),
+                    mock.patch("sys.stdout", io.StringIO()) as output,
+                    self.assertRaises(SystemExit),
+                ):
+                    self._run()
+                self.assertIn("not stock", output.getvalue())
+                self.assertIn("older stock backup", output.getvalue())
+                self.assertNotIn("backup-dir", self.calls)
+                self.assertNotIn("assets", self.calls)
+                session = install_release.load_guided_session("v-test")
+                self.assertNotIn("phone_state", session)
+
+    def test_modified_phone_continues_with_the_phrase(self) -> None:
+        self.quick_state = "partial"
+        self.answers = [install_release.MODIFIED_PHONE_PHRASE]
+        with (
+            mock.patch.object(
+                install_release, "choose_backup_dir", return_value=self.backup_dir
+            ) as choose,
+            self.assertRaises(StopFlow),
+        ):
             self._run()
-        self.assertIn("half-installed", str(raised.exception))
-        self.assertNotIn("assets", self.calls)
+        self.assertEqual(choose.call_args.kwargs["modified"], True)
+        self.assertEqual(self.calls, ["wait", "probe", "slot", "quick", "space", "assets"])
+        session = install_release.load_guided_session("v-test")
+        self.assertEqual(session["phone_state"], "modified")
+
+    def test_modified_session_notes_backup_and_does_not_ask_again(self) -> None:
+        self.quick_state = "partial"
+        full_backup = self.backup_dir / "t440w-full-emmc-x.img"
+        full_backup.write_bytes(b"backup")
+        install_lib.write_json(
+            install_release.backup_receipt_path(full_backup),
+            {"sha256": hashlib.sha256(b"backup").hexdigest()},
+        )
+        install_release.save_guided_session(
+            {
+                "schema": 1,
+                "release": "v-test",
+                "phone_state": "modified",
+                "full_backup": str(full_backup),
+            }
+        )
+        self.assets.side_effect = lambda *args: (self.root, {})
+        self.answers = ["not yet"]
+        with (
+            mock.patch("sys.stdout", io.StringIO()) as output,
+            self.assertRaises(SystemExit) as raised,
+        ):
+            self._run()
+        self.assertIn("did not match", str(raised.exception))
+        note = full_backup.with_name(f"{full_backup.name}.NOTE.txt")
+        self.assertIn("modified install", note.read_text(encoding="utf-8"))
+        self.assertIn(note.name, output.getvalue())
+        self.assertIn("second protected location", output.getvalue())
+        self.assertNotIn(install_release.MODIFIED_PHONE_PHRASE, output.getvalue())
 
     def test_resumable_session_skips_installed_check(self) -> None:
         install_release.save_guided_session(
