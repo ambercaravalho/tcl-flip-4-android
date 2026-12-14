@@ -4,6 +4,10 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-14
+
+Tooling and documentation prerelease. The installer still installs the unchanged v0.1.0 images; a phone already running v0.1.0 does not need to be reflashed.
+
 ### Added
 
 - `tooling/scripts/setup.sh` detects a repository in a cloud-synced folder, where Python runs very slowly from the virtualenv. It recommends a local clone and offers to create the virtualenv under `~/.local/share/t440w-android/` with `.venv` linked to it. `T440W_EXTERNAL_VENV=yes|no` answers without a prompt.
@@ -19,10 +23,22 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 - Python 3.11 or newer is now required; 3.10 reached end of life in October 2026. On Ubuntu 22.04, which ships 3.10, install a newer Python (for example `uv python install 3.12`) and pass it to `tooling/scripts/setup.sh`.
 - The EDL client's command-line parser is now `docopt-ng`, the maintained fork of `docopt` 0.6.2. It parses every command the installer and scripts use identically, and no longer prints SyntaxWarnings on Python 3.14.
 - CI installs the requirements on Python 3.11 and the current Python, checks that the EDL client loads, and uses `actions/checkout` v7 and `actions/setup-python` v7. Dependabot now also proposes Python dependency updates.
+- GitHub Actions run selectively: CI once per pull request, CodeQL when a release is published, monthly and on demand, and Dependabot monthly.
 
 ### Security
 
 - Removed `usb` from `requirements.txt`. That PyPI package is an unrelated browser-history tool, not the USB library (`pyusb` provides the `usb` module). `tooling/scripts/setup.sh` uninstalls it from existing setups.
+
+### Known issues
+
+- The reference phone does not carry the published v0.1.0 `system_b_extent1`, `odm_b` and vbmeta images, so the published image set has not been confirmed booting on hardware ([#64](https://github.com/ambercaravalho/tcl-flip-4-android/issues/64)). The phone itself boots and passes every post-boot check.
+- A full guided install with the current installer has not been run on hardware. `--verify-installed`, the phone checks before the download and the partial-install refusal have ([2026-12-14 session](docs/findings/2026-12-14-12-readonly-release-verification.md)).
+- The guided installer has no route for a phone with a partial or modified install ([#65](https://github.com/ambercaravalho/tcl-flip-4-android/issues/65)).
+- Running the guided installer right after `--verify-installed` in the same EDL session needs a reset, and end of input at a prompt prints a traceback ([#66](https://github.com/ambercaravalho/tcl-flip-4-android/issues/66)).
+- Phones active on slot A are not supported ([#11](https://github.com/ambercaravalho/tcl-flip-4-android/issues/11)).
+- Telephony, cameras, Bluetooth, carrier behavior and broad app compatibility are not release-tested ([#26](https://github.com/ambercaravalho/tcl-flip-4-android/issues/26)).
+- AVB uses the public AOSP test keys.
+- TCL has not published source for the 190 GPL kernel modules in `vendor_dlkm_b` ([#29](https://github.com/ambercaravalho/tcl-flip-4-android/issues/29)).
 
 ## [0.1.1] - 2026-12-14
 
@@ -97,6 +113,7 @@ Initial alpha prerelease for the TCL Flip 4 5G / Go Flip 5G (T440W), installed o
 - AVB uses the public AOSP test keys.
 - The binary-patched GPL `msm_drm.ko` lacks matching corresponding source.
 
-[Unreleased]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ambercaravalho/tcl-flip-4-android/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ambercaravalho/tcl-flip-4-android/releases/tag/v0.1.0
