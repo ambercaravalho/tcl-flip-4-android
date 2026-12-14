@@ -39,6 +39,21 @@ cmp artifacts/build/android-flash/vbmeta_system_b.img \
 Use only verified GPT/image geometry. Compare exactly the written byte range,
 not an assumed partition size.
 
+## Single-range recovery
+
+There is no single-partition flashing script. The former
+[`flash-partition.sh`](https://github.com/ambercaravalho/tcl-flip-4-android/blob/509a9a584f4197740c0c86a067a3b94ac2af1458/tooling/scripts/flash-partition.sh)
+wrote by partition name and checked neither identity nor GPT, so it was
+retired. To rewrite or restore one range:
+
+1. Confirm identity, exact GPT geometry and slot B without writing:
+   `.venv/bin/python tooling/scripts/install-release.py <release-dir> --probe-edl`.
+2. Take the LBA and sector count from the
+   [release manifest](../../tooling/releases/v0.1.0.json) or the verified GPT,
+   never from a partition name.
+3. Run the `rs`, `ws`, `rs`, `cmp` cycle above for that range, and do not
+   reboot until the read-back matches.
+
 ## Failure
 
 If a command fails or a read-back differs, do not reboot. Preserve logs and

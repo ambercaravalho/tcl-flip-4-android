@@ -39,6 +39,15 @@ are tracked in [GitHub issues](https://github.com/ambercaravalho/tcl-flip-4-andr
 - Removed a stale, unused copy of the release manifest digest from the
   installer.
 
+### Removed
+
+- `flash-partition.sh`, which wrote by partition name without identity or GPT
+  checks. The flash-and-verify runbook now describes raw single-range
+  recovery.
+- The prototype `install-keypad-cursor.sh` and `rollback-keypad-cursor.sh`
+  scripts, which required root ADB. Releases build the keypad service into the
+  system image.
+
 ## [0.1.0] - 2026-11-01
 
 Initial alpha prerelease for the TCL Flip 4 5G / Go Flip 5G (T440W), installed
