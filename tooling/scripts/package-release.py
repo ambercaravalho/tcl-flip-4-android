@@ -27,9 +27,12 @@ METADATA_NAMES = {
 }
 SOURCE_PATHS = (
     "AGENTS.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
     "LICENSE",
     "NOTICE",
     "README.md",
+    "SECURITY.md",
     "requirements.txt",
     "docs/README.md",
     "docs/PATCHES.md",
@@ -54,6 +57,7 @@ SOURCE_PATHS = (
     "tooling/releases/v0.1.0.json",
     "tooling/releases/v0.1.0-notes.md",
     "tooling/releases/v0.1.0-postboot.json",
+    "tooling/releases/v0.1.1-notes.md",
     "tooling/scripts/backup.sh",
     "tooling/scripts/build-c9-t440w.sh",
     "tooling/scripts/build-client-composition-odm.py",
