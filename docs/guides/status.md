@@ -6,13 +6,13 @@ This page describes the images the installer currently installs (v0.1.0, unchang
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Android 14 boot on the stock kernel and vendor stack | Working | [release display regression](../findings/2026-11-01-11-release-display-regression.md) |
-| 240x320 physical display | Working; needs a helper that reasserts client composition once per second ([#20](https://github.com/ambercaravalho/tcl-flip-4-android/issues/20)) | [release display regression](../findings/2026-11-01-11-release-display-regression.md), [display reference](../reference/spi-display-path.md) |
-| Physical navigation keys (Back, Home, Messages, D-pad) | Working | [keypad navigation](../findings/2026-11-01-09-physical-keypad-navigation.md) |
-| D-pad cursor (Contacts toggles C9) | Working | [release display regression](../findings/2026-11-01-11-release-display-regression.md) (keypad revision 3) |
+| Android 14 boot on the stock kernel and vendor stack | Working | [release display regression](../findings/2026-11-01-11-release-display-regression.md), [published-set install](../findings/2026-12-14-13-published-set-guided-install.md) |
+| 240x320 physical display | Working; needs a helper that reasserts client composition once per second ([#20](https://github.com/ambercaravalho/tcl-flip-4-android/issues/20)) | [release display regression](../findings/2026-11-01-11-release-display-regression.md), [display reference](../reference/spi-display-path.md), [published-set install](../findings/2026-12-14-13-published-set-guided-install.md) |
+| Physical navigation keys (Back, Home, Messages, D-pad) | Working | [keypad navigation](../findings/2026-11-01-09-physical-keypad-navigation.md), [published-set install](../findings/2026-12-14-13-published-set-guided-install.md) |
+| D-pad cursor (Contacts toggles C9) | Working | [release display regression](../findings/2026-11-01-11-release-display-regression.md) (keypad revision 3), [published-set install](../findings/2026-12-14-13-published-set-guided-install.md) |
 | microG Services and Companion | Working; optional legacy GsfProxy/C2DM Self-Check item unchecked | [rooted release stack](../findings/2026-11-01-10-rooted-release-stack.md) |
 | Aurora Store (anonymous browse, download, Session Installer) | Working | [rooted release stack](../findings/2026-11-01-10-rooted-release-stack.md) |
-| Enforcing SELinux, locked/green verified boot, non-root authenticated ADB | Working | [release display regression](../findings/2026-11-01-11-release-display-regression.md) |
+| Enforcing SELinux, locked/green verified boot, non-root authenticated ADB | Working | [release display regression](../findings/2026-11-01-11-release-display-regression.md), [published-set install](../findings/2026-12-14-13-published-set-guided-install.md) |
 | Magisk per-app root (apps denied by default) | Working | [rooted release stack](../findings/2026-11-01-10-rooted-release-stack.md) |
 | Network connection | Not separately recorded; Aurora downloads worked, but the findings don't say whether over Wi-Fi or mobile data | [rooted release stack](../findings/2026-11-01-10-rooted-release-stack.md) |
 | Telephony (calls, SMS, mobile data) | Untested | [#26](https://github.com/ambercaravalho/tcl-flip-4-android/issues/26) |
