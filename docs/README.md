@@ -2,7 +2,7 @@
 
 - **Install:** [Install the ROM](guides/install.md), then [check the display, keypad and apps](guides/using-the-rom.md). See [what works and which phones are supported](guides/status.md), [troubleshooting and FAQ](guides/troubleshooting.md) and the [glossary](guides/glossary.md).
 - **Recover:** [Backup and restore](runbooks/backup-and-restore.md) and [verify each written range](runbooks/flash-and-verify.md). See the [loader protocol](reference/edl-loader.md) and [client patches](PATCHES.md) for why reads and writes need different handshakes.
-- **Rebuild:** [Build and verify the release](runbooks/build-and-release.md). [GSI preparation](runbooks/prepare-gsi.md) produces a base, not the finished ROM. See the [device ABI](reference/device-and-abi.md), [partition layout](reference/partitions-and-avb.md) and [release components](reference/release-components.md) for inputs.
+- **Rebuild:** [Build and verify the release](runbooks/build-and-release.md). [GSI preparation](runbooks/prepare-gsi.md) produces a base, not the finished ROM. See the [device ABI](reference/device-and-abi.md), [partition layout](reference/partitions-and-avb.md) and [release components](reference/release-components.md) for inputs, and [GPL source status](reference/gpl-source-status.md) for the kernel modules whose source TCL has not published.
 
 ## What the bring-up established
 
