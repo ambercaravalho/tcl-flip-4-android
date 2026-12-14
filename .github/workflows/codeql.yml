@@ -1,0 +1,44 @@
+name: CodeQL
+
+# Runs on releases, monthly and on demand rather than on every pull request,
+# to keep Actions usage low. Run it by hand for security-relevant changes.
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, c-cpp, java-kotlin, python]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
+          # Release runs analyze the tagged main commit; report them against
+          # main so the Security tab reflects the released code.
+          ref: ${{ github.event_name == 'release' && 'refs/heads/main' || github.ref }}
+          sha: ${{ github.sha }}

@@ -36,7 +36,7 @@ The unit tests use only the Python standard library:
 python3 -m unittest discover -s tooling/tests
 ```
 
-CI runs them on Linux with the current Python and Python 3.11, along with `bash -n` on the shell scripts.
+CI runs them on Linux with the current Python and Python 3.11, along with `bash -n` on the shell scripts, once per pull request. To keep Actions usage low, CodeQL runs only when a release is published, monthly, and on demand: for a security-relevant change, start the CodeQL workflow by hand from the Actions tab (or `gh workflow run codeql.yml --ref <branch>`).
 
 ## Repository layout
 

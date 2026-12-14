@@ -1,7 +1,5 @@
 # T440W Android 14
 
-[![CI](https://github.com/ambercaravalho/tcl-flip-4-android/actions/workflows/ci.yml/badge.svg)](https://github.com/ambercaravalho/tcl-flip-4-android/actions/workflows/ci.yml)
-
 An experimental Android ROM for the TCL Flip 4 5G / Go Flip 5G (T440W). It provides a stable physical display, keypad navigation, a D-pad cursor, microG, Aurora Store, and optional per-app root.
 
 It has been tested on one T-Mobile T440W. Do not use it on another model or storage layout. Qualcomm EDL writes can permanently brick a phone, so the installer requires a verified full backup and checks every write before reboot.
