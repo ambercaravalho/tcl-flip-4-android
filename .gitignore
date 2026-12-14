@@ -21,6 +21,10 @@ artifacts/build/
 artifacts/downloads/
 artifacts/releases/
 
+# Installer sessions and verification read-backs (contain device identifiers)
+artifacts/install/
+artifacts/verification/
+
 # Build / auxiliary tools: ignore compiled binaries and local scratch tools,
 # but keep our source tool and the vendored AOSP avbtool, test keys, and mkbootimg.
 tooling/tools/*

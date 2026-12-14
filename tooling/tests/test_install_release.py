@@ -38,6 +38,13 @@ class InstallerTests(unittest.TestCase):
         kinds = [asset["kind"] for asset in assets]
         self.assertEqual(kinds, sorted(kinds, key=("payload", "metadata", "verification").index))
 
+    def test_manifest_digest_is_pinned_once(self) -> None:
+        self.assertEqual(
+            install_lib.sha256_file(install_lib.DEFAULT_MANIFEST),
+            install_lib.EXPECTED_MANIFEST_SHA256,
+        )
+        self.assertFalse(hasattr(install_release, "EXPECTED_MANIFEST_SHA256"))
+
     def test_download_asset_writes_exact_payload(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             destination = Path(directory) / "asset.img"
