@@ -4,6 +4,10 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- The guided installer can now install over a modified phone, one that already carries part of the release. Before, it refused and wrote nothing. Now it explains that the full backup will capture the modified state rather than stock, tells you to keep any older stock backup, and continues only after you type `BACK UP MODIFIED PHONE`. It writes a `.NOTE.txt` file beside that backup, then backs up the ranges it will replace and installs as usual. See [troubleshooting](docs/guides/troubleshooting.md#the-installer-says-part-of-the-release-is-already-on-the-phone).
+
 ### Fixed
 
 - The installer no longer asks you to press Enter when the phone is already in EDL mode. It asks only when the phone isn't detected.

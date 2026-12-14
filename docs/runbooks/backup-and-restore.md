@@ -20,6 +20,12 @@ Before each write session, record and back up every modified raw range. The reco
 
 Reads use `--skipresponse`.
 
+## Backups of a modified phone
+
+If the guided installer's quick check finds that some release ranges match and others don't, and the session has no target backups, the phone carries a modified install. The installer continues only after the user types `BACK UP MODIFIED PHONE`. It records `"phone_state": "modified"` in `artifacts/install/<release>/session.json` and writes `<backup>.NOTE.txt` beside the full backup.
+
+That full backup restores the modified state, not stock. Stock recovery still needs an older full backup taken before the phone was modified; keep it with its receipt. The target backups taken in the same session are the rollback to the build that was on the phone. A session that already has target backups resumes without the check.
+
 ## Restore
 
 Restore only from a verified backup belonging to the connected phone. Region A was overwritten during development, so a metadata-only stock rollback is not sufficient; stock recovery requires the full backup.

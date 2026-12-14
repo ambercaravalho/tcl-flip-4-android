@@ -53,7 +53,7 @@ Rerun the same command after an interruption. It revalidates saved state and the
 
 The installer keeps its progress in `artifacts/install/<release>/session.json`. After a completed install, rerunning it offers three choices: verify the installed release, start a new session, or exit. A new session moves the old session file to `artifacts/install/<release>/archive/`. Your backups stay where they are, and their paths remain in the archived session file.
 
-If a phone without a saved session already carries the release, the installer says so and stops before downloading or backing anything up.
+If a phone without a saved session already carries the release, the installer says so and stops before downloading or backing anything up. If it carries only part of the release, the installer asks you to type `BACK UP MODIFIED PHONE` before continuing, because the full backup will then capture a modified phone rather than stock; see [troubleshooting](troubleshooting.md#the-installer-says-part-of-the-release-is-already-on-the-phone).
 
 To compare the phone with the release without writing anything, put it in EDL mode and run:
 

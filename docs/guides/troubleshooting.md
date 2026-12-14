@@ -23,6 +23,12 @@ If it fails again, follow [Flash and verify](../runbooks/flash-and-verify.md) an
 
 The installer supports only the exact T440W layout active on slot B, and it stops before writing anything. Slot A support is tracked in [#11](https://github.com/ambercaravalho/tcl-flip-4-android/issues/11). Don't switch slots by hand to get past the check. A different model, HWID, storage size or partition table is not supported; see [Status and supported hardware](status.md).
 
+## The installer says part of the release is already on the phone
+
+The phone carries a different or modified build: some of the release's ranges match and others don't, for example after an earlier test build or a manual flash. When this computer has no target backups for that install, the installer explains the situation and asks you to type `BACK UP MODIFIED PHONE`.
+
+If you continue, the full backup captures the phone as it is now, which is not stock. The installer writes a `.NOTE.txt` file beside the backup saying so. Keep any older stock backup you already have, because it is still the only way back to stock. The installer then backs up the ranges it will replace, so you can return to the current build, and installs the release as usual. If you don't type the phrase, nothing is downloaded or written. See [Backup and restore](../runbooks/backup-and-restore.md#backups-of-a-modified-phone).
+
 ## The panel is gray, flickers or shows stale frames
 
 That is a failure even if ADB screenshots look correct: screenshots show Android's framebuffer, not what the panel displays. The release relies on a helper that reasserts client composition once per second ([#20](https://github.com/ambercaravalho/tcl-flip-4-android/issues/20)). Don't change display or composition settings in Developer options.
