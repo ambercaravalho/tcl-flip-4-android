@@ -4,6 +4,10 @@ All notable user-visible changes are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- The [2026-12-22 T440G first contact finding](docs/findings/2026-12-22-14-t440g-first-contact.md) records a read-only look at the Jitterbug Flip 3 (T440G). It never exposed Qualcomm EDL, and its power-on USB ID points to a MediaTek chip, so the T440W installer and EDL tools do not apply to it. Its stock firmware is Android 13, and it refuses every ADB command.
+
 ## [0.1.3] - 2026-12-14
 
 Hardware confirmation and installer prerelease. The installer still installs the unchanged v0.1.0 images. On the reference phone, the guided installer has now installed that published set, read every range back, and booted it, and the phone passed every post-boot check. A phone already running v0.1.0 does not need to be reflashed.
